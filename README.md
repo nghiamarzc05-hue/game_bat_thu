@@ -80,6 +80,7 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 * Firebase config trong frontend là thông tin công khai theo thiết kế của Firebase; việc bảo vệ dữ liệu người chơi dựa vào Firestore Security Rules.
 * Rules hiện tại yêu cầu người dùng phải đăng nhập mới đọc/ghi được dữ liệu, chặn toàn bộ truy cập ẩn danh từ bên ngoài.
 * API key của project được giới hạn chỉ dùng với các API cần thiết (API restrictions trong Google Cloud Console).
+* API key còn được giới hạn theo website (HTTP referrers): chỉ domain GitHub Pages của game và localhost lúc phát triển mới dùng được key này.
 
 ---
 
