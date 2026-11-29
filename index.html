@@ -4262,9 +4262,6 @@ async function firestoreSavePlayerDoc(username, password, saveObj, idToken){
     updatedAt: { stringValue: nowStr },
     saveJson: { stringValue: JSON.stringify(saveObj) }
   };
-  if(password){
-    fields.password = { stringValue: password };
-  }
 
   let url = `${FIRESTORE_BASE_URL}/players/${encodeURIComponent(cleanUser)}?key=${FIREBASE_CONFIG.apiKey}`;
   if(!password){
