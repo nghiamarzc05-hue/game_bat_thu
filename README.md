@@ -48,7 +48,7 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
   - Game luôn lưu vào **LocalStorage** của trình duyệt: tự động sau mỗi **30 giây**, hoặc sau khi **thắng trận / bắt pet mới / mua bán**. Người chơi có thể bấm nút `💾` trên thanh HUD để lưu chủ động bất kỳ lúc nào.
   - Khi **đăng nhập tài khoản**, mỗi lần lưu còn được đồng bộ thêm lên **Firebase (Firestore)**, nên có thể chơi tiếp trên thiết bị khác.
   - Khi mở game: bản lưu trong máy được tải trước, bản trên mây tải ngầm theo sau — nếu hai bản khác nhau, **bản có thời gian lưu mới hơn sẽ được dùng** (xử lý xung đột theo mốc thời gian lưu).
-  - Mỗi khi F5 hoặc mở lại trình duyệt, tiến trình game (Tiền, Bản đồ hiện tại, Vị trí nhân vật, Túi đồ, Thú bảo) sẽ được khôi phục 100%!
+  - Mỗi khi F5 hoặc mở lại trình duyệt, tiến trình game (Tiền, Bản đồ hiện tại, Vị trí nhân vật, Túi đồ, Thú bảo) được khôi phục từ bản lưu gần nhất.
   - Có sẵn nút **Xóa Dữ Liệu & Chơi Lại Từ Đầu** trong sổ tay tân thủ.
 
 ### 🎮 6. Điều Khiển
