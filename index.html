@@ -958,8 +958,8 @@
   <!-- Cụm câu thoại nhanh tối ưu 1-chạm cho điện thoại -->
   <div class="scrollbar" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;white-space:nowrap">
     <button class="btn quick-chat-pill" onclick="sendChatMessage('👋 Chào bà con Miền Tây!')">👋 Chào bà con!</button>
-    <button class="btn quick-chat-pill" onclick="sendChatMessage('⚔️ Có ai dám PK Pet với tui không?')">⚔️ Ai PK không?</button>
-    <button class="btn quick-chat-pill" onclick="sendChatMessage('🤝 Ai muốn giao dịch đồ với tui không?')">🤝 Giao dịch đê!</button>
+    <button id="quick-chat-pk" class="btn quick-chat-pill" onclick="sendChatMessage('⚔️ Có ai dám PK Pet với tui không?')">⚔️ Ai PK không?</button>
+    <button id="quick-chat-trade" class="btn quick-chat-pill" onclick="sendChatMessage('🤝 Ai muốn giao dịch đồ với tui không?')">🤝 Giao dịch đê!</button>
     <button class="btn quick-chat-pill" onclick="sendChatMessage('🎣 Chỗ này cá cắn câu dữ quá!')">🎣 Cá cắn dữ ghê!</button>
     <button class="btn quick-chat-pill" onclick="sendChatMessage('😂 Hụt cá rồi trời ơi tiếc quá!')">😂 Hụt cá rồi!</button>
     <button class="btn quick-chat-pill" onclick="sendChatMessage('✨ Xem chiến lợi phẩm tui nè!')">✨ Khoe cá nè!</button>
@@ -1038,6 +1038,7 @@ window.addEventListener('keydown', function(e){
   }, 2500);
 })();
 
+const FEATURE_PK_TRADE_ENABLED = false;
 const TS=32, COLS=30, ROWS=17, CW=960, CH=544;
 const EL = {
   'Lôi':  {col:'#facc15', glow:'rgba(250,204,21,.35)', icon:'⚡'},
@@ -1839,7 +1840,7 @@ function handleCanvasPointerDown(clientX, clientY){
         zoneBanner = { title: MAPS['home'].name, t: 0, dur: 1.8 };
         const hudZ = document.getElementById('hud-zone'); if(hudZ) hudZ.textContent = MAPS['home'].name;
         notify('🏡 Bước vào Nhà & Vườn Riêng của bạn!');
-        lastHeartbeatTime = 0; syncOnlineHeartbeat();
+        syncOnlineHeartbeat({ forceWrite: true });
         return;
       }
       // Click vào NPC Bà Tư -> Mở Bếp Nấu Ăn
@@ -1864,7 +1865,7 @@ function handleCanvasPointerDown(clientX, clientY){
         zoneBanner = { title: MAPS['farm'].name, t: 0, dur: 1.8 };
         const hudZ = document.getElementById('hud-zone'); if(hudZ) hudZ.textContent = MAPS['farm'].name;
         notify('🚪 Bước ra Nông Trại Chung!');
-        lastHeartbeatTime = 0; syncOnlineHeartbeat();
+        syncOnlineHeartbeat({ forceWrite: true });
         return;
       }
 
@@ -3686,7 +3687,7 @@ function interact(){
     const hudZ = document.getElementById('hud-zone'); if(hudZ) hudZ.textContent = MAPS[G.map].name;
     spawnWildPetsForMap(G.map);
     notify(`🚪 Bước vào ${MAPS[G.map].name}`);
-    lastHeartbeatTime = 0; syncOnlineHeartbeat();
+    syncOnlineHeartbeat({ forceWrite: true });
     return;
   }
   if(ctxInfo.type === 'cook'){
@@ -4083,8 +4084,54 @@ const ACCOUNTS_DB_KEY = 'MIEN_TAY_RPG_ACCOUNTS_V1';
 const CURRENT_USER_KEY = 'MIEN_TAY_RPG_CURRENT_USER';
 const CURRENT_PASS_KEY = 'MIEN_TAY_RPG_CURRENT_PASS';
 const CURRENT_TOKEN_KEY = 'MIEN_TAY_RPG_CURRENT_TOKEN';
+const CLOUD_AUTO_SYNC_INTERVAL_MS = 180000;
 let currentAuthTab = 'login';
 let isAdminUnlocked = false;
+let firestoreBlockedUntil = 0;
+let firestoreQuotaWarned = false;
+let firestoreBackoffStep = 0;
+let lastLocalSavedHash = null;
+let lastCloudSyncedHash = null;
+let lastCloudSyncTime = 0;
+
+function isNavigatorOnline(){
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4000){
+  const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+  } finally {
+    if(timer) clearTimeout(timer);
+  }
+}
+
+function registerFirestoreQuotaHit(){
+  const delay = Math.min(300000, 60000 * Math.pow(2, firestoreBackoffStep));
+  firestoreBlockedUntil = Date.now() + delay;
+  firestoreBackoffStep = Math.min(firestoreBackoffStep + 1, 4);
+  if(!firestoreQuotaWarned){
+    firestoreQuotaWarned = true;
+    console.warn(`⚠️ Google Firestore: Gặp giới hạn 429, tạm dừng gọi Firestore ${Math.round(delay / 1000)}s và chạy chế độ ngoại tuyến/bot.`);
+  }
+}
+
+function resetFirestoreQuotaBackoff(){
+  firestoreBackoffStep = 0;
+  firestoreBlockedUntil = 0;
+}
+
+function computeSaveContentHash(saveObj){
+  if(!saveObj || typeof saveObj !== 'object') return '';
+  const { savedAt, ...rest } = saveObj;
+  try {
+    return JSON.stringify(rest);
+  } catch(e){
+    return '';
+  }
+}
 
 function getAllAccounts(){
   try {
@@ -4201,13 +4248,13 @@ function unpackCompactCloudSave(b64){
 
 // Kênh 1: Lưu & Đọc trực tiếp trên Firebase Authentication Cloud Profile (Luôn hoạt động 100% trên mọi máy)
 async function firebaseAuthSaveProfile(idToken, username, saveObj){
-  if(!idToken) return false;
+  if(!idToken || !isNavigatorOnline()) return false;
   try {
     const ap = (saveObj.pets && saveObj.pets[saveObj.activeIdx || 0]) || (saveObj.pets && saveObj.pets[0]) || { name:'Mèo Mướp Vườn', icon:'🐱', pot:'B', level:1 };
     const summary = `${username} | 🪙${saveObj.gold||0} 💎${saveObj.diamond??20} | ${ap.icon}${ap.name}[${ap.pot}]Lv.${ap.level}`;
     const b64 = packCompactCloudSave(saveObj);
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_CONFIG.apiKey}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4216,7 +4263,7 @@ async function firebaseAuthSaveProfile(idToken, username, saveObj){
         photoUrl: `https://s.mt/?d=${b64}`,
         returnSecureToken: true
       })
-    });
+    }, 4000);
     return res.ok;
   } catch(e){
     return false;
@@ -4224,14 +4271,14 @@ async function firebaseAuthSaveProfile(idToken, username, saveObj){
 }
 
 async function firebaseAuthLoadProfile(idToken){
-  if(!idToken) return null;
+  if(!idToken || !isNavigatorOnline()) return null;
   try {
     const url = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_CONFIG.apiKey}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken })
-    });
+    }, 4000);
     if(!res.ok) return null;
     const data = await res.json();
     const userObj = data && data.users && data.users[0];
@@ -4244,7 +4291,8 @@ async function firebaseAuthLoadProfile(idToken){
 }
 
 // Kênh 2: Ghi dữ liệu người chơi lên Google Cloud Firestore (collection: players)
-async function firestoreSavePlayerDoc(username, password, saveObj, idToken){
+async function firestoreSavePlayerDoc(username, saveObj, idToken){
+  if(!isNavigatorOnline() || Date.now() < firestoreBlockedUntil) return false;
   const cleanUser = normalizeUsername(username);
   if(!cleanUser) return false;
   const ap = (saveObj.pets && saveObj.pets[saveObj.activeIdx || 0]) || (saveObj.pets && saveObj.pets[0]) || { name:'Mèo Mướp Vườn', icon:'🐱', pot:'B', level:1 };
@@ -4263,23 +4311,25 @@ async function firestoreSavePlayerDoc(username, password, saveObj, idToken){
     saveJson: { stringValue: JSON.stringify(saveObj) }
   };
 
-  let url = `${FIRESTORE_BASE_URL}/players/${encodeURIComponent(cleanUser)}?key=${FIREBASE_CONFIG.apiKey}`;
-  if(!password){
-    const maskParams = ['username','gold','diamond','map','petCount','activePet','updatedAt','saveJson']
-      .map(k => `updateMask.fieldPaths=${k}`).join('&');
-    url += `&${maskParams}`;
-  }
+  const maskParams = ['username','gold','diamond','map','petCount','activePet','updatedAt','saveJson']
+    .map(k => `updateMask.fieldPaths=${k}`).join('&');
+  const url = `${FIRESTORE_BASE_URL}/players/${encodeURIComponent(cleanUser)}?key=${FIREBASE_CONFIG.apiKey}&${maskParams}`;
 
   const headers = { 'Content-Type': 'application/json' };
   const tok = idToken || localStorage.getItem(CURRENT_TOKEN_KEY);
   if(tok) headers['Authorization'] = `Bearer ${tok}`;
 
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ fields })
-    });
+    }, 4000);
+    if(res.status === 429){
+      registerFirestoreQuotaHit();
+      return false;
+    }
+    if(res.ok) resetFirestoreQuotaBackoff();
     return res.ok;
   } catch(e){
     return false;
@@ -4288,6 +4338,7 @@ async function firestoreSavePlayerDoc(username, password, saveObj, idToken){
 
 // Đọc dữ liệu người chơi từ Google Cloud Firestore
 async function firestoreGetPlayerDoc(username, idToken){
+  if(!isNavigatorOnline() || Date.now() < firestoreBlockedUntil) return null;
   const cleanUser = normalizeUsername(username);
   if(!cleanUser) return null;
   const url = `${FIRESTORE_BASE_URL}/players/${encodeURIComponent(cleanUser)}?key=${FIREBASE_CONFIG.apiKey}`;
@@ -4295,8 +4346,13 @@ async function firestoreGetPlayerDoc(username, idToken){
   const tok = idToken || localStorage.getItem(CURRENT_TOKEN_KEY);
   if(tok) headers['Authorization'] = `Bearer ${tok}`;
   try {
-    const res = await fetch(url, { headers });
+    const res = await fetchWithTimeout(url, { headers }, 4000);
+    if(res.status === 429){
+      registerFirestoreQuotaHit();
+      return null;
+    }
     if(!res.ok) return null;
+    resetFirestoreQuotaBackoff();
     const doc = await res.json();
     if(!doc || !doc.fields) return null;
     const f = doc.fields;
@@ -4308,7 +4364,6 @@ async function firestoreGetPlayerDoc(username, idToken){
     } catch(e){}
     return {
       username: f.username?.stringValue || cleanUser,
-      password: f.password?.stringValue || '',
       gold: Number(f.gold?.integerValue || 0),
       diamond: Number(f.diamond?.integerValue || 0),
       map: f.map?.stringValue || '🏡 Nông Trại',
@@ -4323,11 +4378,12 @@ async function firestoreGetPlayerDoc(username, idToken){
 }
 
 // Đăng ký / Đăng nhập trên Firebase Authentication
-async function firebaseAuthRestCall(mode, username, password){
+async function firebaseAuthRestCall(mode, username, password, timeoutMs = 4000){
+  if(!isNavigatorOnline()) return null;
   try {
     const endpoint = mode === 'signup' ? 'accounts:signUp' : 'accounts:signInWithPassword';
     const url = `https://identitytoolkit.googleapis.com/v1/${endpoint}?key=${FIREBASE_CONFIG.apiKey}`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4335,7 +4391,7 @@ async function firebaseAuthRestCall(mode, username, password){
         password: toFirebaseAuthPassword(password),
         returnSecureToken: true
       })
-    });
+    }, timeoutMs);
     const data = await res.json();
     if(data && data.idToken){
       localStorage.setItem(CURRENT_TOKEN_KEY, data.idToken);
@@ -4347,29 +4403,40 @@ async function firebaseAuthRestCall(mode, username, password){
 }
 
 // Đồng bộ kép (cả Firebase Auth Cloud & Cloud Firestore)
-async function syncPlayerToFirebaseCloud(username, password, saveObj){
-  let token = localStorage.getItem(CURRENT_TOKEN_KEY);
+async function syncPlayerToFirebaseCloud(username, password, saveObj, idToken){
+  if(!isNavigatorOnline()) return false;
+  let token = idToken || localStorage.getItem(CURRENT_TOKEN_KEY);
   if(!token && password){
     const authData = await firebaseAuthRestCall('signin', username, password);
     if(authData && authData.idToken) token = authData.idToken;
   }
+  if(!token) return false;
   const okAuth = await firebaseAuthSaveProfile(token, username, saveObj);
   let okFs = false;
   if(Date.now() >= firestoreBlockedUntil){
-    okFs = await firestoreSavePlayerDoc(username, password, saveObj, token);
+    okFs = await firestoreSavePlayerDoc(username, saveObj, token);
   }
   return okAuth || okFs;
 }
 
-function saveGame(isAuto = false){
+function saveGame(isAuto = false, options = {}){
   if(isGameInputLocked) return;
   try {
-    G.savedAt = Date.now();
+    const draft = getGameSaveDataObj();
+    const curHash = computeSaveContentHash(draft);
+    const contentChanged = (curHash !== lastLocalSavedHash);
+    if(!isAuto || !G.savedAt || contentChanged){
+      G.savedAt = Date.now();
+    }
     const saveData = getGameSaveDataObj();
     localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    lastLocalSavedHash = curHash;
 
     const curUser = getCurrentUser();
     const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
+    const forceCloud = (!isAuto) || !!(options && options.forceCloud);
+    let syncedCloudTriggered = false;
+
     if(curUser){
       // Lưu bản sao local
       const db = getAllAccounts();
@@ -4378,13 +4445,33 @@ function saveGame(isAuto = false){
       db[curUser].lastSaved = Date.now();
       localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
 
-      // Đồng bộ ngầm lên Google Firebase Cloud
-      syncPlayerToFirebaseCloud(curUser, curPass, saveData).catch(()=>{});
+      // Chỉ đồng bộ lên mây khi lưu tay / đăng xuất hoặc dữ liệu thật sự thay đổi & đủ giãn cách >= 3 phút
+      const hasCloudDelta = (curHash !== lastCloudSyncedHash);
+      const intervalReady = (Date.now() - lastCloudSyncTime >= CLOUD_AUTO_SYNC_INTERVAL_MS);
+      if(isNavigatorOnline() && (forceCloud || (hasCloudDelta && intervalReady))){
+        syncedCloudTriggered = true;
+        syncPlayerToFirebaseCloud(curUser, curPass, saveData).then(ok => {
+          if(ok){
+            lastCloudSyncedHash = curHash;
+            lastCloudSyncTime = Date.now();
+          }
+        }).catch(()=>{});
+      }
     }
 
-    if(!isAuto) notify(curUser ? `☁️ Đã lưu game & đồng bộ lên mây [${curUser}]!` : '💾 Đã lưu tiến trình game thành công!');
+    if(!isAuto){
+      if(curUser){
+        notify(isNavigatorOnline()
+          ? `☁️ Đã lưu game & đồng bộ lên mây [${curUser}]!`
+          : `💾 Đã lưu tiến trình trên máy [${curUser}] (đang ngoại tuyến)!`);
+      } else {
+        notify('💾 Đã lưu tiến trình game thành công!');
+      }
+    }
+    return syncedCloudTriggered;
   } catch(e) {
     if(!isAuto) notify('❌ Lỗi lưu game!');
+    return false;
   }
 }
 
@@ -4392,50 +4479,114 @@ function loadGame(){
   isGameInputLocked = true;
   let loadedLocal = false;
   let localData = null;
+  let localCorrupted = false;
+
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if(raw){
-      localData = JSON.parse(raw);
-      if(localData && localData.pets && localData.pets.length > 0){
-        applyGameSaveDataObj(localData);
-        loadedLocal = true;
+      try {
+        const parsed = JSON.parse(raw);
+        if(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Array.isArray(parsed.pets) && parsed.pets.length > 0){
+          applyGameSaveDataObj(parsed);
+          localData = parsed;
+          loadedLocal = true;
+          lastLocalSavedHash = computeSaveContentHash(getGameSaveDataObj());
+        } else {
+          localCorrupted = true;
+          resetToDefaultGameState();
+        }
+      } catch(err){
+        localCorrupted = true;
+        resetToDefaultGameState();
       }
+    }
+  } catch(e){
+    localCorrupted = true;
+    try { resetToDefaultGameState(); } catch(_){}
+  }
+
+  try {
+    G.records = (G.records && typeof G.records === 'object' && !Array.isArray(G.records)) ? G.records : { maxFishWeight: {} };
+    if(!G.records.maxFishWeight || typeof G.records.maxFishWeight !== 'object') G.records.maxFishWeight = {};
+    if(Array.isArray(G.plots)){
+      G.plots.forEach(p => { if(p && p.isDoubled === undefined) p.isDoubled = false; });
     }
   } catch(e){}
 
-  G.records = G.records || { maxFishWeight: {} };
-  if(!G.records.maxFishWeight) G.records.maxFishWeight = {};
-  if(Array.isArray(G.plots)){
-    G.plots.forEach(p => { if(p.isDoubled === undefined) p.isDoubled = false; });
-  }
-
   const initialSavedAt = G.savedAt || 0;
-  const localSavedAt = (localData && localData.savedAt) ? Number(localData.savedAt) : 0;
+  const localSavedAt = (localData && Number.isFinite(Number(localData.savedAt))) ? Number(localData.savedAt) : 0;
 
   const curUser = getCurrentUser();
   const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
 
   function finalizeInitialLoad(chosenData, sourceName){
-    if(chosenData){
-      applyGameSaveDataObj(chosenData);
-    }
-    if(G.pendingFish && G.pendingFish.fishId){
-      isFishing = true;
-      openFishResultModal(G.pendingFish.fishId, G.pendingFish.kg, G.pendingFish.isNewRecord);
-    } else {
-      isFishing = false;
-      const fm = document.getElementById('modal-fish-result');
-      if(fm) fm.style.display = 'none';
-    }
-    isGameInputLocked = false;
-    updateHUD();
-    if(sourceName === 'cloud'){
-      localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
-      notify(`☁️ Đã đồng bộ dữ liệu Online của [${curUser}]!`);
+    let appliedSource = sourceName;
+    let notifyCorruptFallback = localCorrupted;
+    try {
+      if(sourceName === 'cloud' && chosenData){
+        try {
+          applyGameSaveDataObj(chosenData);
+          const curObj = getGameSaveDataObj();
+          const h = computeSaveContentHash(curObj);
+          lastLocalSavedHash = h;
+          lastCloudSyncedHash = h;
+          lastCloudSyncTime = Date.now();
+        } catch(cloudErr){
+          appliedSource = 'local';
+          if(localData){
+            try {
+              applyGameSaveDataObj(localData);
+            } catch(localErr){
+              resetToDefaultGameState();
+              notifyCorruptFallback = true;
+              appliedSource = 'default';
+            }
+          } else {
+            resetToDefaultGameState();
+            notifyCorruptFallback = true;
+            appliedSource = 'default';
+          }
+        }
+      } else if(chosenData){
+        try {
+          applyGameSaveDataObj(chosenData);
+          lastLocalSavedHash = computeSaveContentHash(getGameSaveDataObj());
+        } catch(localErr){
+          resetToDefaultGameState();
+          notifyCorruptFallback = true;
+          appliedSource = 'default';
+        }
+      } else if(localCorrupted){
+        resetToDefaultGameState();
+        appliedSource = 'default';
+      }
+
+      if(G.pendingFish && G.pendingFish.fishId){
+        isFishing = true;
+        openFishResultModal(G.pendingFish.fishId, G.pendingFish.kg, G.pendingFish.isNewRecord);
+      } else {
+        isFishing = false;
+        const fm = document.getElementById('modal-fish-result');
+        if(fm) fm.style.display = 'none';
+      }
+      updateHUD();
+      if(appliedSource === 'cloud'){
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
+        } catch(_){}
+        notify(`☁️ Đã đồng bộ dữ liệu Online của [${curUser}]!`);
+      } else if(notifyCorruptFallback){
+        notify('⚠️ Dữ liệu lưu bị lỗi, đã khởi tạo lại trò chơi mới!');
+      }
+    } catch(e){
+      try { resetToDefaultGameState(); } catch(_){}
+      try { notify('⚠️ Có lỗi khi đọc dữ liệu lưu, đã khởi tạo lại trò chơi mới!'); } catch(_){}
+    } finally {
+      isGameInputLocked = false;
     }
   }
 
-  if(!curUser || !curPass){
+  if(!curUser || !curPass || !isNavigatorOnline()){
     finalizeInitialLoad(null, 'local');
     return loadedLocal;
   }
@@ -4445,7 +4596,7 @@ function loadGame(){
 
   const cloudPromise = (async () => {
     try {
-      const authRes = await firebaseAuthRestCall('signin', curUser, curPass);
+      const authRes = await firebaseAuthRestCall('signin', curUser, curPass, 4000);
       const tok = authRes && authRes.idToken;
       let cloudSave = null;
       if(Date.now() >= firestoreBlockedUntil){
@@ -4488,21 +4639,32 @@ function loadGame(){
     if(!cloudFinishedOnTime && timedOut && cloudSave){
       const cloudSavedAt = (cloudSave && cloudSave.savedAt) ? Number(cloudSave.savedAt) : 0;
       if(cloudSavedAt > localSavedAt && G.savedAt === initialSavedAt){
-        applyGameSaveDataObj(cloudSave);
-        localStorage.setItem(SAVE_KEY, JSON.stringify(cloudSave));
-        notify(`☁️ Đã đồng bộ dữ liệu Online của [${curUser}]!`);
+        try {
+          applyGameSaveDataObj(cloudSave);
+          const appliedObj = getGameSaveDataObj();
+          const h = computeSaveContentHash(appliedObj);
+          lastLocalSavedHash = h;
+          lastCloudSyncedHash = h;
+          lastCloudSyncTime = Date.now();
+          localStorage.setItem(SAVE_KEY, JSON.stringify(appliedObj));
+          notify(`☁️ Đã đồng bộ dữ liệu Online của [${curUser}]!`);
 
-        const fm = document.getElementById('modal-fish-result');
-        if(fm) fm.style.display = 'none';
-
-        if(G.pendingFish && G.pendingFish.fishId){
-          isFishing = true;
-          openFishResultModal(G.pendingFish.fishId, G.pendingFish.kg, G.pendingFish.isNewRecord);
-        } else {
-          isFishing = false;
+          const fm = document.getElementById('modal-fish-result');
           if(fm) fm.style.display = 'none';
+
+          if(G.pendingFish && G.pendingFish.fishId){
+            isFishing = true;
+            openFishResultModal(G.pendingFish.fishId, G.pendingFish.kg, G.pendingFish.isNewRecord);
+          } else {
+            isFishing = false;
+            if(fm) fm.style.display = 'none';
+          }
+          updateHUD();
+        } catch(err){
+          if(localData){
+            try { applyGameSaveDataObj(localData); } catch(_){ resetToDefaultGameState(); }
+          }
         }
-        updateHUD();
       }
     }
   }).catch(()=>{});
@@ -4664,7 +4826,21 @@ async function handleAuthSubmit(){
 
     if(currentAuthTab === 'reg'){
       // ĐĂNG KÝ TÀI KHOẢN ONLINE MỚI TRÊN GOOGLE FIREBASE
-      const authRes = await firebaseAuthRestCall('signup', username, password);
+      if(!isNavigatorOnline()){
+        msgEl.style.background = 'rgba(234,179,8,0.2)';
+        msgEl.style.color = '#fde047';
+        msgEl.textContent = '📴 Đang ngoại tuyến — cần có mạng để đăng ký tài khoản mới. Bạn vẫn có thể tiếp tục chơi offline bình thường!';
+        if(btnEl){ btnEl.disabled = false; btnEl.textContent = origBtnText; }
+        return;
+      }
+      const authRes = await firebaseAuthRestCall('signup', username, password, 5000);
+      if(!authRes){
+        msgEl.style.background = 'rgba(234,179,8,0.2)';
+        msgEl.style.color = '#fde047';
+        msgEl.textContent = '📴 Không kết nối được máy chủ Firebase — bạn vẫn có thể tiếp tục chơi offline bình thường!';
+        if(btnEl){ btnEl.disabled = false; btnEl.textContent = origBtnText; }
+        return;
+      }
       if(authRes && authRes.error){
         const errMsg = authRes.error.message || '';
         if(errMsg.includes('EMAIL_EXISTS')){
@@ -4683,10 +4859,16 @@ async function handleAuthSubmit(){
       let currentSave = getGameSaveDataObj();
       if(username === 'nyninuteo'){
         currentSave = ensureAdminVipData(currentSave);
-        applyGameSaveDataObj(currentSave);
+        try { applyGameSaveDataObj(currentSave); } catch(_){}
         localStorage.setItem(SAVE_KEY, JSON.stringify(currentSave));
       }
-      await syncPlayerToFirebaseCloud(username, password, currentSave);
+      const synced = await syncPlayerToFirebaseCloud(username, password, currentSave, authRes.idToken);
+      const h = computeSaveContentHash(currentSave);
+      lastLocalSavedHash = h;
+      if(synced){
+        lastCloudSyncedHash = h;
+        lastCloudSyncTime = Date.now();
+      }
 
       db[username] = { password, createdAt: Date.now(), gameData: currentSave };
       localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
@@ -4700,8 +4882,8 @@ async function handleAuthSubmit(){
       userEl.value = ''; passEl.value = '';
       renderAccountModal();
     } else {
-      // ĐĂNG NHẬP TÀI KHOẢN ONLINE TỪ GOOGLE FIREBASE
-      const authRes = await firebaseAuthRestCall('signin', username, password);
+      // ĐĂNG NHẬP TÀI KHOẢN ONLINE TỪ GOOGLE FIREBASE (CÓ FALLBACK OFFLINE TRÊN MÁY)
+      const authRes = await firebaseAuthRestCall('signin', username, password, 5000);
       if(authRes && authRes.idToken){
         const tok = authRes.idToken;
         let cloudSave = null;
@@ -4717,17 +4899,37 @@ async function handleAuthSubmit(){
 
         if(username === 'nyninuteo'){
           cloudSave = ensureAdminVipData(cloudSave || getGameSaveDataObj());
-          await syncPlayerToFirebaseCloud(username, password, cloudSave);
+          const okAdm = await syncPlayerToFirebaseCloud(username, password, cloudSave, tok);
+          if(okAdm){
+            lastCloudSyncedHash = computeSaveContentHash(cloudSave);
+            lastCloudSyncTime = Date.now();
+          }
         }
 
         if(cloudSave){
-          applyGameSaveDataObj(cloudSave);
-          localStorage.setItem(SAVE_KEY, JSON.stringify(cloudSave));
-          db[username] = { password, createdAt: Date.now(), gameData: cloudSave };
-          localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
+          let appliedCloud = false;
+          try {
+            applyGameSaveDataObj(cloudSave);
+            appliedCloud = true;
+          } catch(applyErr){}
+          if(appliedCloud){
+            const appliedObj = getGameSaveDataObj();
+            const h = computeSaveContentHash(appliedObj);
+            lastLocalSavedHash = h;
+            lastCloudSyncedHash = h;
+            lastCloudSyncTime = Date.now();
+            localStorage.setItem(SAVE_KEY, JSON.stringify(appliedObj));
+            db[username] = { password, createdAt: Date.now(), gameData: appliedObj };
+            localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
+          }
         } else {
-          // Tài khoản mới chưa có save -> đẩy save hiện tại lên
-          await syncPlayerToFirebaseCloud(username, password, getGameSaveDataObj());
+          // Tài khoản mới chưa có save -> đẩy save hiện tại lên 1 lần
+          const curSave = getGameSaveDataObj();
+          const okInit = await syncPlayerToFirebaseCloud(username, password, curSave, tok);
+          if(okInit){
+            lastCloudSyncedHash = computeSaveContentHash(curSave);
+            lastCloudSyncTime = Date.now();
+          }
         }
 
         msgEl.style.background = 'rgba(34,197,94,0.2)';
@@ -4736,6 +4938,30 @@ async function handleAuthSubmit(){
         notify(`👑 Chào mừng [${username}]! Đã đồng bộ dữ liệu từ Server Online!`);
         userEl.value = ''; passEl.value = '';
         renderAccountModal();
+      } else if(!authRes){
+        // Mất mạng / timeout -> thử đăng nhập offline bằng tài khoản đã lưu trên máy
+        const localAcc = db[username];
+        if(localAcc && localAcc.password === password){
+          localStorage.setItem(CURRENT_USER_KEY, username);
+          localStorage.setItem(CURRENT_PASS_KEY, password);
+          if(localAcc.gameData){
+            try {
+              applyGameSaveDataObj(localAcc.gameData);
+              localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
+              lastLocalSavedHash = computeSaveContentHash(getGameSaveDataObj());
+            } catch(_){}
+          }
+          msgEl.style.background = 'rgba(34,197,94,0.2)';
+          msgEl.style.color = '#86efac';
+          msgEl.textContent = '📴 Đang ngoại tuyến: đã đăng nhập bằng dữ liệu lưu trên máy!';
+          notify(`📴 Đã đăng nhập offline tài khoản [${username}]!`);
+          userEl.value = ''; passEl.value = '';
+          renderAccountModal();
+        } else {
+          msgEl.style.background = 'rgba(234,179,8,0.2)';
+          msgEl.style.color = '#fde047';
+          msgEl.textContent = '📴 Không có kết nối mạng — bạn vẫn có thể tiếp tục chơi offline bình thường!';
+        }
       } else {
         const errCode = (authRes && authRes.error && authRes.error.message) || '';
         if(errCode.includes('INVALID_LOGIN_CREDENTIALS') || errCode.includes('INVALID_PASSWORD') || errCode.includes('EMAIL_NOT_FOUND')){
@@ -4750,9 +4976,9 @@ async function handleAuthSubmit(){
       }
     }
   } catch(err){
-    msgEl.style.background = 'rgba(239,68,68,0.2)';
-    msgEl.style.color = '#f87171';
-    msgEl.textContent = '⚠️ Không kết nối được mạng tới Firebase, vui lòng kiểm tra Internet!';
+    msgEl.style.background = 'rgba(234,179,8,0.2)';
+    msgEl.style.color = '#fde047';
+    msgEl.textContent = '📴 Không kết nối được mạng tới Firebase — bạn vẫn có thể chơi offline bình thường!';
   }
 
   if(btnEl){
@@ -4764,33 +4990,60 @@ async function handleAuthSubmit(){
 async function manualCloudSyncNow(){
   const curUser = getCurrentUser();
   if(!curUser) return;
+  if(!isNavigatorOnline()){
+    notify('📴 Đang ngoại tuyến, tiến trình vẫn được lưu an toàn trên máy!');
+    return;
+  }
   const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
   notify('⏳ Đang đẩy dữ liệu lên đám mây Firebase...');
   try {
-    const ok = await syncPlayerToFirebaseCloud(curUser, curPass, getGameSaveDataObj());
-    if(ok) notify(`☁️ Đã lưu thành công tài khoản [${curUser}] lên Google Firebase!`);
-    else notify('⚠️ Lưu đám mây thất bại, vui lòng thử lại!');
+    const saveData = getGameSaveDataObj();
+    const ok = await syncPlayerToFirebaseCloud(curUser, curPass, saveData);
+    if(ok){
+      const h = computeSaveContentHash(saveData);
+      lastLocalSavedHash = h;
+      lastCloudSyncedHash = h;
+      lastCloudSyncTime = Date.now();
+      notify(`☁️ Đã lưu thành công tài khoản [${curUser}] lên Google Firebase!`);
+    } else {
+      notify('⚠️ Lưu đám mây chưa thành công, dữ liệu trên máy vẫn được giữ nguyên!');
+    }
   } catch(e){
-    notify('⚠️ Lỗi kết nối đám mây!');
+    notify('⚠️ Lỗi kết nối đám mây, dữ liệu trên máy vẫn an toàn!');
   }
 }
 
 async function pullFromCloudNow(){
   const curUser = getCurrentUser();
   if(!curUser) return;
+  if(!isNavigatorOnline()){
+    notify('📴 Đang ngoại tuyến, không thể tải dữ liệu từ đám mây lúc này!');
+    return;
+  }
   const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
   notify('⏳ Đang tải dữ liệu từ đám mây Firebase...');
   try {
-    const authRes = await firebaseAuthRestCall('signin', curUser, curPass);
+    const authRes = await firebaseAuthRestCall('signin', curUser, curPass, 5000);
     const tok = (authRes && authRes.idToken) || localStorage.getItem(CURRENT_TOKEN_KEY);
     let cloudSave = null;
-    const cloudDoc = await firestoreGetPlayerDoc(curUser, tok);
-    if(cloudDoc && cloudDoc.gameData) cloudSave = cloudDoc.gameData;
+    if(Date.now() >= firestoreBlockedUntil){
+      const cloudDoc = await firestoreGetPlayerDoc(curUser, tok);
+      if(cloudDoc && cloudDoc.gameData) cloudSave = cloudDoc.gameData;
+    }
     if(!cloudSave && tok) cloudSave = await firebaseAuthLoadProfile(tok);
     if(cloudSave){
-      applyGameSaveDataObj(cloudSave);
-      localStorage.setItem(SAVE_KEY, JSON.stringify(cloudSave));
-      notify(`🎉 Đã tải dữ liệu mới nhất của [${curUser}] từ đám mây về máy!`);
+      try {
+        applyGameSaveDataObj(cloudSave);
+        const appliedObj = getGameSaveDataObj();
+        const h = computeSaveContentHash(appliedObj);
+        lastLocalSavedHash = h;
+        lastCloudSyncedHash = h;
+        lastCloudSyncTime = Date.now();
+        localStorage.setItem(SAVE_KEY, JSON.stringify(appliedObj));
+        notify(`🎉 Đã tải dữ liệu mới nhất của [${curUser}] từ đám mây về máy!`);
+      } catch(applyErr){
+        notify('⚠️ Dữ liệu trên mây không hợp lệ, giữ nguyên dữ liệu trên máy!');
+      }
     } else {
       notify('⚠️ Chưa có dữ liệu trên đám mây cho tài khoản này!');
     }
@@ -4799,12 +5052,39 @@ async function pullFromCloudNow(){
   }
 }
 
-function handleLogout(){
-  if(confirm('Út có chắc muốn đăng xuất không? Dữ liệu đã được lưu an toàn trên đám mây.')){
-    saveGame(true);
+async function handleLogout(){
+  if(confirm('Út có chắc muốn đăng xuất không? Dữ liệu trên máy sẽ được lưu và đồng bộ trước khi đăng xuất.')){
+    const curUser = getCurrentUser();
+    const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
+    const curToken = localStorage.getItem(CURRENT_TOKEN_KEY) || '';
+
+    G.savedAt = Date.now();
+    const saveData = getGameSaveDataObj();
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+      if(curUser){
+        const db = getAllAccounts();
+        if(!db[curUser]) db[curUser] = { password: curPass, createdAt: Date.now() };
+        db[curUser].gameData = saveData;
+        db[curUser].lastSaved = Date.now();
+        localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
+      }
+    } catch(_){}
+
+    if(curUser && isNavigatorOnline()){
+      try {
+        await Promise.race([
+          syncPlayerToFirebaseCloud(curUser, curPass, saveData, curToken),
+          new Promise(resolve => setTimeout(() => resolve(false), 4000))
+        ]);
+      } catch(_){}
+    }
+
     localStorage.removeItem(CURRENT_USER_KEY);
     localStorage.removeItem(CURRENT_PASS_KEY);
     localStorage.removeItem(CURRENT_TOKEN_KEY);
+    lastCloudSyncedHash = null;
+    lastCloudSyncTime = 0;
     notify('👋 Đã đăng xuất! Bạn đang ở chế độ Chơi Khách.');
     renderAccountModal();
   }
@@ -4822,42 +5102,59 @@ async function openAdminPlayersList(){
   const box = document.getElementById('admin-players-container');
   if(!box) return;
   box.style.display = 'flex';
+
+  const renderLocalAccountsFallback = (noticeHtml) => {
+    const localDb = getAllAccounts();
+    const localKeys = Object.keys(localDb);
+    let html = noticeHtml || '';
+    if(localKeys.length > 0){
+      html += `<div style="font-size:10.5px;color:#86efac;margin-top:4px">📱 Tài khoản đã đăng nhập trên thiết bị này (${localKeys.length}):</div>`;
+      localKeys.forEach(uName => {
+        const acc = localDb[uName];
+        const gd = acc.gameData || {};
+        const ap = (gd.pets && gd.pets[gd.activeIdx||0]) || {name:'Mèo Mướp Vườn', icon:'🐱', level:1};
+        html += `
+          <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <b style="font-size:12px;color:#fde047">👤 ${uName}</b>
+              <div style="font-size:10.5px;color:#cbd5e1">🪙 ${gd.gold||0} · 💎 ${gd.diamond??20} · ${ap.icon} ${ap.name} Lv.${ap.level||1}</div>
+            </div>
+          </div>`;
+      });
+    }
+    box.innerHTML = html;
+  };
+
+  if(!isNavigatorOnline() || Date.now() < firestoreBlockedUntil){
+    renderLocalAccountsFallback(`<div style="background:rgba(234,179,8,0.15);border:1px solid rgba(250,204,21,0.45);border-radius:10px;padding:9px;font-size:10.5px;color:#fef08a;line-height:1.45">📴 Hiện đang ngoại tuyến hoặc Firestore đang tạm nghỉ — hiển thị dữ liệu cục bộ trên thiết bị.</div>`);
+    return;
+  }
+
   box.innerHTML = `<div style="font-size:11px;color:#7dd3fc;text-align:center;padding:10px">⏳ Đang tải danh sách tài khoản người chơi từ Google Firebase...</div>`;
 
   try {
     const tok = localStorage.getItem(CURRENT_TOKEN_KEY);
     const headers = tok ? { 'Authorization': `Bearer ${tok}` } : {};
-    const res = await fetch(`${FIRESTORE_BASE_URL}/players?pageSize=100&key=${FIREBASE_CONFIG.apiKey}`, { headers });
+    const res = await fetchWithTimeout(`${FIRESTORE_BASE_URL}/players?pageSize=100&key=${FIREBASE_CONFIG.apiKey}`, { headers }, 4000);
+
+    if(res.status === 429){
+      registerFirestoreQuotaHit();
+      renderLocalAccountsFallback(`<div style="background:rgba(234,179,8,0.15);border:1px solid rgba(250,204,21,0.45);border-radius:10px;padding:9px;font-size:10.5px;color:#fef08a;line-height:1.45">⏳ Firestore đang tạm giới hạn lượt đọc (429) — hiển thị dữ liệu cục bộ trên thiết bị.</div>`);
+      return;
+    }
 
     if(res.status === 403){
       // Hướng dẫn mở Rules Firestore nếu đang để mặc định khóa
-      const localDb = getAllAccounts();
-      const localKeys = Object.keys(localDb);
-      let html = `
+      renderLocalAccountsFallback(`
         <div style="background:rgba(234,179,8,0.15);border:1px solid rgba(250,204,21,0.45);border-radius:10px;padding:9px;font-size:10.5px;color:#fef08a;line-height:1.45">
           💡 <b>Mẹo cho Admin Út:</b> Hiện tại các tài khoản đã xem được ngay trong mục <b>Authentication ➔ Users</b> trên trang web Firebase!<br>
           Nếu muốn xem bảng thống kê chi tiết ngay tại đây, trên trang Firebase mục <b>Firestore ➔ tab Rules</b> (cạnh tab Data), Út đổi dòng <code>allow read, write: if false;</code> thành <code>allow read, write: if true;</code> rồi bấm <b>Publish</b> nha!
-        </div>`;
-      if(localKeys.length > 0){
-        html += `<div style="font-size:10.5px;color:#86efac;margin-top:4px">📱 Tài khoản đã đăng nhập trên thiết bị này (${localKeys.length}):</div>`;
-        localKeys.forEach(uName => {
-          const acc = localDb[uName];
-          const gd = acc.gameData || {};
-          const ap = (gd.pets && gd.pets[gd.activeIdx||0]) || {name:'Mèo Mướp Vườn', icon:'🐱', level:1};
-          html += `
-            <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
-              <div>
-                <b style="font-size:12px;color:#fde047">👤 ${uName}</b>
-                <div style="font-size:10.5px;color:#cbd5e1">🪙 ${gd.gold||0} · 💎 ${gd.diamond??20} · ${ap.icon} ${ap.name} Lv.${ap.level||1}</div>
-              </div>
-            </div>`;
-        });
-      }
-      box.innerHTML = html;
+        </div>`);
       return;
     }
 
     if(!res.ok) throw new Error('HTTP ' + res.status);
+    resetFirestoreQuotaBackoff();
     const data = await res.json();
     const docs = data.documents || [];
     if(docs.length === 0){
@@ -4869,7 +5166,6 @@ async function openAdminPlayersList(){
     docs.forEach(d => {
       const f = d.fields || {};
       const uName = f.username?.stringValue || d.name.split('/').pop();
-      const uPass = f.password?.stringValue || '***';
       const uGold = Number(f.gold?.integerValue || 0);
       const uDia = Number(f.diamond?.integerValue || 0);
       const uPet = f.activePet?.stringValue || '🐾 Chưa rõ';
@@ -4879,7 +5175,7 @@ async function openAdminPlayersList(){
       html += `
         <div style="background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:5px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <b style="font-size:12.5px;color:#fde047">👤 ${uName} <span style="font-size:10px;color:#94a3b8;font-weight:400">(MK: ${uPass})</span></b>
+            <b style="font-size:12.5px;color:#fde047">👤 ${uName}</b>
             <span style="font-size:9.5px;color:#64748b">${uTime}</span>
           </div>
           <div style="display:flex;gap:10px;font-size:11px;color:#e2e8f0;flex-wrap:wrap">
@@ -4896,7 +5192,7 @@ async function openAdminPlayersList(){
     });
     box.innerHTML = html;
   } catch(e){
-    box.innerHTML = `<div style="font-size:11px;color:#f87171;text-align:center;padding:8px">❌ Lỗi tải danh sách từ Firebase Cloud!</div>`;
+    renderLocalAccountsFallback(`<div style="font-size:11px;color:#fde047;text-align:center;padding:8px">📴 Không tải được danh sách từ Cloud, hiển thị tài khoản cục bộ nếu có.</div>`);
   }
 }
 
@@ -4909,10 +5205,12 @@ async function adminGivePlayerReward(targetUser, addGold, addDia){
     }
     doc.gameData.gold = (doc.gameData.gold || 0) + addGold;
     doc.gameData.diamond = (doc.gameData.diamond || 0) + addDia;
-    await firestoreSavePlayerDoc(targetUser, doc.password, doc.gameData);
+    await firestoreSavePlayerDoc(targetUser, doc.gameData);
     if(getCurrentUser() === targetUser){
-      applyGameSaveDataObj(doc.gameData);
-      localStorage.setItem(SAVE_KEY, JSON.stringify(doc.gameData));
+      try {
+        applyGameSaveDataObj(doc.gameData);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
+      } catch(_){}
     }
     notify(`👑 Admin đã tặng [${targetUser}] +${addGold ? addGold+' 🪙' : ''}${addDia ? addDia+' 💎' : ''}!`);
     openAdminPlayersList();
@@ -4928,10 +5226,15 @@ async function adminInspectPlayerAccount(targetUser){
       notify('❌ Không đọc được dữ liệu của người chơi này!');
       return;
     }
+    try {
+      applyGameSaveDataObj(doc.gameData);
+    } catch(_){
+      notify('❌ Dữ liệu tài khoản này bị lỗi, không thể nạp!');
+      return;
+    }
     localStorage.setItem(CURRENT_USER_KEY, targetUser);
-    localStorage.setItem(CURRENT_PASS_KEY, doc.password || '');
-    applyGameSaveDataObj(doc.gameData);
-    localStorage.setItem(SAVE_KEY, JSON.stringify(doc.gameData));
+    localStorage.removeItem(CURRENT_PASS_KEY);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
     renderAccountModal();
     notify(`👑 Đã chuyển sang tài khoản [${targetUser}] thành công!`);
   } catch(e){
@@ -4960,49 +5263,94 @@ function getGameSaveDataObj(){
   };
 }
 
+function resetToDefaultGameState(){
+  G.gold = 500;
+  G.diamond = 20;
+  G.map = 'farm';
+  G.mount = 'walk';
+  G.ownedMounts = ['walk'];
+  G.usedCodes = [];
+  G.lastHourlyHeal = Date.now();
+  G.savedAt = 0;
+  G.records = { maxFishWeight: {} };
+  G.pendingFish = null;
+  G.fishing = { rod:1, line:1, hook:1, baitGrade:1, bait:5 };
+  G.inv = {
+    seed_rice:3,seed_corn:2,seed_banana:1,seed_lotus:1,rice:0,corn:0,banana:0,lotus:0,
+    com_lua:0,bap_nuong:0,keo_chuoi:0,tra_sen:0,ca_kho_to:0,ca_loc_nuong:0,canh_chua:0,
+    fertilizer:2,rare_net:1,exp_pill:2,pot_stone:1
+  };
+  G.pets = [{uid:'p0',name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',pot:'B',level:1,exp:0,expNext:60,hp:80,maxHp:80,atk:17}];
+  G.activeIdx = 0;
+  G.plots = Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false}));
+  P.tx = 14; P.ty = 8; P.px = 14*TS; P.py = 8*TS;
+  P.targetPx = null; P.targetPy = null; P.moving = false;
+  const zEl = document.getElementById('hud-zone');
+  if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
+  updateHUD();
+}
+
 function applyGameSaveDataObj(data){
-  if(!data) return;
-  G.gold = data.gold ?? G.gold;
-  G.diamond = data.diamond ?? 20;
-  G.mount = data.mount || 'walk';
+  if(!data || typeof data !== 'object' || Array.isArray(data)){
+    throw new Error('Invalid save data object');
+  }
+  if(data.pets !== undefined && !Array.isArray(data.pets)){
+    throw new Error('Invalid pets array in save');
+  }
+  const numGold = Number(data.gold);
+  if(data.gold !== undefined && Number.isFinite(numGold)) G.gold = numGold;
+  const numDia = Number(data.diamond);
+  G.diamond = (data.diamond !== undefined && Number.isFinite(numDia)) ? numDia : 20;
+  G.mount = (typeof data.mount === 'string' && MOUNT_TYPES[data.mount]) ? data.mount : 'walk';
   G.ownedMounts = Array.isArray(data.ownedMounts) ? data.ownedMounts : ['walk'];
   G.usedCodes = Array.isArray(data.usedCodes) ? data.usedCodes : [];
-  G.lastHourlyHeal = data.lastHourlyHeal || Date.now();
-  G.savedAt = data.savedAt || 0;
-  G.records = data.records || { maxFishWeight: {} };
-  if(!G.records.maxFishWeight) G.records.maxFishWeight = {};
-  G.pendingFish = data.pendingFish || null;
-  G.fishing = { ...G.fishing, ...(data.fishing || {}) };
-  G.map = data.map || 'farm';
-  G.inv = { ...G.inv, ...(data.inv || {}) };
-  if(data.pets && data.pets.length > 0){
-    G.pets = data.pets;
-    G.activeIdx = Math.min(data.activeIdx ?? 0, G.pets.length - 1);
+  G.lastHourlyHeal = Number.isFinite(Number(data.lastHourlyHeal)) && Number(data.lastHourlyHeal) > 0 ? Number(data.lastHourlyHeal) : Date.now();
+  G.savedAt = Number.isFinite(Number(data.savedAt)) ? Number(data.savedAt) : 0;
+  G.records = (data.records && typeof data.records === 'object' && !Array.isArray(data.records)) ? data.records : { maxFishWeight: {} };
+  if(!G.records.maxFishWeight || typeof G.records.maxFishWeight !== 'object' || Array.isArray(G.records.maxFishWeight)) G.records.maxFishWeight = {};
+  G.pendingFish = (data.pendingFish && typeof data.pendingFish === 'object' && !Array.isArray(data.pendingFish)) ? data.pendingFish : null;
+  if(data.fishing && typeof data.fishing === 'object' && !Array.isArray(data.fishing)){
+    G.fishing = { ...G.fishing, ...data.fishing };
   }
-  if(data.plots && data.plots.length >= 25){
-    G.plots = data.plots;
-  } else {
-    G.plots = Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false}));
-    if(data.plots && Array.isArray(data.plots)){
-      data.plots.forEach((oldP, idx)=>{
-        if(idx < 25 && oldP.crop) {
-          G.plots[idx].crop = oldP.crop;
-          G.plots[idx].timer = oldP.timer;
-          G.plots[idx].max = oldP.max;
-          G.plots[idx].isDoubled = !!oldP.isDoubled;
-        }
-      });
+  G.map = (typeof data.map === 'string' && MAPS[data.map]) ? data.map : 'farm';
+  if(data.inv && typeof data.inv === 'object' && !Array.isArray(data.inv)){
+    G.inv = { ...G.inv, ...data.inv };
+  }
+  if(Array.isArray(data.pets)){
+    const validPets = data.pets.filter(p => p && typeof p === 'object' && typeof p.name === 'string' && p.name.length > 0);
+    if(validPets.length > 0){
+      G.pets = validPets;
+      const idx = Number(data.activeIdx ?? 0);
+      G.activeIdx = Number.isFinite(idx) ? Math.max(0, Math.min(Math.floor(idx), G.pets.length - 1)) : 0;
+    } else if(data.pets.length > 0){
+      throw new Error('Corrupt pet entries in save');
     }
   }
-  G.plots.forEach(p => {
-    if(p.isDoubled === undefined) p.isDoubled = false;
-  });
-  if(data.player){
-    P.tx = data.player.tx; P.ty = data.player.ty;
-    P.px = data.player.px; P.py = data.player.py;
+  const basePlots = Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false}));
+  if(Array.isArray(data.plots)){
+    for(let idx = 0; idx < 25; idx++){
+      const oldP = data.plots[idx];
+      if(oldP && typeof oldP === 'object'){
+        basePlots[idx] = {
+          tx: Number.isFinite(Number(oldP.tx)) ? Number(oldP.tx) : basePlots[idx].tx,
+          ty: Number.isFinite(Number(oldP.ty)) ? Number(oldP.ty) : basePlots[idx].ty,
+          crop: (typeof oldP.crop === 'string' && CROPS[oldP.crop]) ? oldP.crop : null,
+          timer: Number.isFinite(Number(oldP.timer)) ? Number(oldP.timer) : 0,
+          max: Number.isFinite(Number(oldP.max)) ? Number(oldP.max) : 0,
+          isDoubled: !!oldP.isDoubled
+        };
+      }
+    }
+  }
+  G.plots = basePlots;
+  if(data.player && typeof data.player === 'object'){
+    if(Number.isFinite(Number(data.player.tx))) P.tx = Number(data.player.tx);
+    if(Number.isFinite(Number(data.player.ty))) P.ty = Number(data.player.ty);
+    if(Number.isFinite(Number(data.player.px))) P.px = Number(data.player.px);
+    if(Number.isFinite(Number(data.player.py))) P.py = Number(data.player.py);
   }
   const zEl = document.getElementById('hud-zone');
-  if(zEl) zEl.textContent = MAPS[G.map].name;
+  if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
   updateHUD();
 }
 
@@ -5108,13 +5456,30 @@ const PETS = {
   'Rồng Thần Cổ': { icon: '🐉' }
 };
 
-// Gửi tọa độ & Trạng thái lên Firebase Online Players (Mượt mà, thích ứng nhịp di chuyển)
-let lastHeartbeatTime = 0;
-let lastHeartbeatPos = { x: 0, y: 0, map: '' };
+// Gửi tọa độ & Trạng thái lên Firebase Online Players (Tối ưu offline-first, giảm ghi/đọc Firestore)
+const HEARTBEAT_MOVE_INTERVAL_MS = 30000;
+const HEARTBEAT_IDLE_INTERVAL_MS = 60000;
+const HEARTBEAT_MIN_MOVE_DIST = 48;
+const ONLINE_LIST_INTERVAL_MS = 35000;
+const HEARTBEAT_FORCE_MIN_INTERVAL_MS = 5000;
+const ONLINE_PLAYER_TTL_MS = 180000;
+let lastHeartbeatWriteTime = 0;
+let lastHeartbeatWrittenState = { x: null, y: null, map: '', speech: '', fish: '' };
+let lastOnlineListTime = 0;
+let isHeartbeatWriteInFlight = false;
+let isOnlineListInFlight = false;
 let activeTradeSessionId = null;
 let tradeSyncTimer = null;
 let currentIncomingInvite = null;
 let nearbyPlayerHUDElement = null;
+
+if(typeof document !== 'undefined' && document.addEventListener){
+  document.addEventListener('visibilitychange', () => {
+    if(!document.hidden && typeof syncOnlineHeartbeat === 'function'){
+      syncOnlineHeartbeat();
+    }
+  });
+}
 
 function updateNearbyPlayerHUD(op){
   if(!nearbyPlayerHUDElement){
@@ -5126,7 +5491,9 @@ function updateNearbyPlayerHUD(op){
   }
   if(op && !battle.active && G.map !== 'home'){
     nearbyPlayerHUDElement.style.display = 'flex';
-    nearbyPlayerHUDElement.innerHTML = `<span>🤝 Gặp [${op.username}]</span> <span style="background:#fde047;color:#0f172a;font-size:10px;padding:2px 8px;border-radius:12px;font-weight:800">PK & Trade</span>`;
+    nearbyPlayerHUDElement.innerHTML = FEATURE_PK_TRADE_ENABLED
+      ? `<span>🤝 Gặp [${op.username}]</span> <span style="background:#fde047;color:#0f172a;font-size:10px;padding:2px 8px;border-radius:12px;font-weight:800">PK & Trade</span>`
+      : `<span>👋 Gặp [${op.username}]</span>`;
     nearbyPlayerHUDElement.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openPlayerInteractModal(op); };
     nearbyPlayerHUDElement.ontouchend = (e) => { e.preventDefault(); e.stopPropagation(); openPlayerInteractModal(op); };
   } else {
@@ -5134,153 +5501,193 @@ function updateNearbyPlayerHUD(op){
   }
 }
 
-let firestoreBlockedUntil = 0;
-let firestoreQuotaWarned = false;
-
-async function syncOnlineHeartbeat(){
-  if(Date.now() < firestoreBlockedUntil) {
+async function syncOnlineHeartbeat(opts = {}){
+  if(typeof document !== 'undefined' && document.hidden) return;
+  if(!isNavigatorOnline() || Date.now() < firestoreBlockedUntil){
     ensureSimulatedNeighbors();
     return;
   }
-  const isMoving = P.moving || Math.hypot(P.px - lastHeartbeatPos.x, P.py - lastHeartbeatPos.y) > 8;
-  const heartbeatThreshold = isMoving ? 2800 : 6000;
-  if(Date.now() - lastHeartbeatTime < heartbeatThreshold) return;
-  lastHeartbeatTime = Date.now();
-  lastHeartbeatPos = { x: P.px, y: P.py, map: G.map };
+  const curUser = getCurrentUser();
+  const tok = localStorage.getItem(CURRENT_TOKEN_KEY);
+  if(!curUser || !tok){
+    ensureSimulatedNeighbors();
+    return;
+  }
 
+  const now = Date.now();
+  const forceWrite = !!(opts && opts.forceWrite);
   const cleanUser = getMyOnlineId();
   const cleanNorm = normalizeUsername(cleanUser);
-  const activePetObj = (G.pets && G.pets[G.activeIdx]) ? {
-    name: G.pets[G.activeIdx].name,
-    lv: G.pets[G.activeIdx].lv || 1,
-    pot: G.pets[G.activeIdx].pot || 'B',
-    el: G.pets[G.activeIdx].el || 'Thường',
-    hp: G.pets[G.activeIdx].hp || 100,
-    maxHp: G.pets[G.activeIdx].maxHp || 100,
-    atk: G.pets[G.activeIdx].atk || 20
-  } : null;
+  const authHeaders = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${tok}`
+  };
 
-  const myTitle = getPlayerWeeklyTitle(cleanUser);
+  // 1. Tách nhịp GHI (PATCH online_players/{user}): 30s khi di chuyển, 60s khi đứng yên, chỉ ghi khi thay đổi đáng kể
+  const curX = Math.round(P.px);
+  const curY = Math.round(P.py);
+  const curMap = G.map || 'farm';
+  const curSpeech = (P.speechBubble && P.speechBubble.expire > now) ? JSON.stringify(P.speechBubble) : '';
+  const curFish = P.holdingFish ? JSON.stringify(P.holdingFish) : '';
 
-  const authHeaders = { 'Content-Type': 'application/json' };
+  const distFromWritten = (lastHeartbeatWrittenState.x === null)
+    ? Infinity
+    : Math.hypot(curX - lastHeartbeatWrittenState.x, curY - lastHeartbeatWrittenState.y);
+  const mapChanged = curMap !== lastHeartbeatWrittenState.map;
+  const speechChanged = curSpeech !== lastHeartbeatWrittenState.speech;
+  const fishChanged = curFish !== lastHeartbeatWrittenState.fish;
+  const isMoving = P.moving || distFromWritten > 8;
+  const writeInterval = forceWrite
+    ? HEARTBEAT_FORCE_MIN_INTERVAL_MS
+    : (isMoving ? HEARTBEAT_MOVE_INTERVAL_MS : HEARTBEAT_IDLE_INTERVAL_MS);
+  const hasSignificantChange = (lastHeartbeatWriteTime === 0) || mapChanged || (distFromWritten >= HEARTBEAT_MIN_MOVE_DIST) || speechChanged || fishChanged;
 
-  try {
+  if(!isHeartbeatWriteInFlight && (now - lastHeartbeatWriteTime >= writeInterval) && hasSignificantChange){
+    isHeartbeatWriteInFlight = true;
+    lastHeartbeatWriteTime = now;
+    lastHeartbeatWrittenState = { x: curX, y: curY, map: curMap, speech: curSpeech, fish: curFish };
+
+    const activePetObj = (G.pets && G.pets[G.activeIdx]) ? {
+      name: G.pets[G.activeIdx].name,
+      lv: G.pets[G.activeIdx].lv || G.pets[G.activeIdx].level || 1,
+      pot: G.pets[G.activeIdx].pot || 'B',
+      el: G.pets[G.activeIdx].el || 'Thường',
+      hp: G.pets[G.activeIdx].hp || 100,
+      maxHp: G.pets[G.activeIdx].maxHp || 100,
+      atk: G.pets[G.activeIdx].atk || 20
+    } : null;
+
+    const myTitle = getPlayerWeeklyTitle(cleanUser);
     const hbFields = ['username', 'map', 'x', 'y', 'title', 'petName', 'petLv', 'petPot', 'petEl', 'holdingFish', 'speechBubble', 'updatedAt'];
     const maskParams = hbFields.map(k => `updateMask.fieldPaths=${k}`).join('&');
     const url = `${FIRESTORE_BASE_URL}/online_players/${encodeURIComponent(cleanUser)}?key=${FIREBASE_CONFIG.apiKey}&${maskParams}`;
     const body = {
       fields: {
         username: { stringValue: cleanUser },
-        map: { stringValue: G.map || 'farm' },
-        x: { integerValue: Math.round(P.px) },
-        y: { integerValue: Math.round(P.py) },
+        map: { stringValue: curMap },
+        x: { integerValue: curX },
+        y: { integerValue: curY },
         title: { stringValue: myTitle },
         petName: { stringValue: activePetObj ? activePetObj.name : '' },
         petLv: { integerValue: activePetObj ? activePetObj.lv : 1 },
         petPot: { stringValue: activePetObj ? activePetObj.pot : 'B' },
         petEl: { stringValue: activePetObj ? activePetObj.el : 'Thường' },
-        holdingFish: { stringValue: P.holdingFish ? JSON.stringify(P.holdingFish) : '' },
-        speechBubble: { stringValue: (P.speechBubble && P.speechBubble.expire > Date.now()) ? JSON.stringify(P.speechBubble) : '' },
-        updatedAt: { integerValue: Date.now() }
+        holdingFish: { stringValue: curFish },
+        speechBubble: { stringValue: curSpeech },
+        updatedAt: { integerValue: now }
       }
     };
-    fetch(url, {
+    fetchWithTimeout(url, {
       method: 'PATCH',
       headers: authHeaders,
       body: JSON.stringify(body)
-    }).then(r => {
+    }, 4000).then(r => {
       if(r.status === 429){
-        firestoreBlockedUntil = Date.now() + 60000;
+        registerFirestoreQuotaHit();
+      } else if(r.ok){
+        resetFirestoreQuotaBackoff();
       }
-    }).catch(()=>{});
-  } catch(e){}
+    }).catch(()=>{}).finally(() => {
+      isHeartbeatWriteInFlight = false;
+    });
+  }
 
-  try {
-    const listRes = await fetch(`${FIRESTORE_BASE_URL}/online_players?pageSize=15&key=${FIREBASE_CONFIG.apiKey}`, { headers: authHeaders });
-    if(listRes.status === 429){
-      firestoreBlockedUntil = Date.now() + 60000;
-      if(!firestoreQuotaWarned){
-        firestoreQuotaWarned = true;
-        console.warn('⚠️ Google Firestore: Hạn mức miễn phí hôm nay đã đầy (429 Quota Exceeded). Hệ thống giữ an toàn và bật Bot mô phỏng.');
-      }
-    } else if(listRes.ok){
-      const data = await listRes.json();
-      if(data.documents && Array.isArray(data.documents)){
-        const now = Date.now();
-        data.documents.forEach(doc => {
-          const f = doc.fields || {};
-          const u = f.username ? f.username.stringValue : '';
-          const docId = doc.name ? doc.name.split('/').pop() : '';
-          const docIdNorm = normalizeUsername(docId);
-          const uNorm = normalizeUsername(u);
-          const uTime = f.updatedAt ? Number(f.updatedAt.integerValue || f.updatedAt.stringValue || 0) : 0;
+  // 2. Tách nhịp ĐỌC (GET online_players): chu kỳ riêng >= 35s, dùng lại cache onlinePlayers giữa các nhịp
+  if(Date.now() < firestoreBlockedUntil){
+    ensureSimulatedNeighbors();
+    return;
+  }
+  if(!isOnlineListInFlight && (now - lastOnlineListTime >= ONLINE_LIST_INTERVAL_MS)){
+    isOnlineListInFlight = true;
+    lastOnlineListTime = now;
+    try {
+      const listRes = await fetchWithTimeout(`${FIRESTORE_BASE_URL}/online_players?pageSize=15&key=${FIREBASE_CONFIG.apiKey}`, { headers: authHeaders }, 4000);
+      if(listRes.status === 429){
+        registerFirestoreQuotaHit();
+      } else if(listRes.ok){
+        resetFirestoreQuotaBackoff();
+        const data = await listRes.json();
+        if(data.documents && Array.isArray(data.documents)){
+          const fetchNow = Date.now();
+          data.documents.forEach(doc => {
+            const f = doc.fields || {};
+            const u = f.username ? f.username.stringValue : '';
+            const docId = doc.name ? doc.name.split('/').pop() : '';
+            const docIdNorm = normalizeUsername(docId);
+            const uNorm = normalizeUsername(u);
+            const uTime = f.updatedAt ? Number(f.updatedAt.integerValue || f.updatedAt.stringValue || 0) : 0;
 
-          // Kiểm tra xem chính mình có nhận được lời mời PK / Giao dịch từ người khác không
-          const isMe = (cleanNorm === docIdNorm) || (cleanNorm === uNorm);
-          if(isMe){
-            if(f.incomingAction && f.incomingAction.stringValue){
-              try {
-                const act = JSON.parse(f.incomingAction.stringValue);
-                if(act && act.time && (now - act.time < 90000)){
-                  handleIncomingOnlineAction(act);
+            const isMe = (cleanNorm === docIdNorm) || (cleanNorm === uNorm);
+            if(isMe){
+              if(FEATURE_PK_TRADE_ENABLED){
+                if(f.incomingAction && f.incomingAction.stringValue){
+                  try {
+                    const act = JSON.parse(f.incomingAction.stringValue);
+                    if(act && act.time && (fetchNow - act.time < 90000)){
+                      handleIncomingOnlineAction(act);
+                    }
+                  } catch(e){}
                 }
-              } catch(e){}
-            }
-            if(f.incomingResponse && f.incomingResponse.stringValue){
-              try {
-                const resp = JSON.parse(f.incomingResponse.stringValue);
-                if(resp && resp.time && (now - resp.time < 90000)){
-                  handleIncomingOnlineResponse(resp);
+                if(f.incomingResponse && f.incomingResponse.stringValue){
+                  try {
+                    const resp = JSON.parse(f.incomingResponse.stringValue);
+                    if(resp && resp.time && (fetchNow - resp.time < 90000)){
+                      handleIncomingOnlineResponse(resp);
+                    }
+                  } catch(e){}
                 }
-              } catch(e){}
-            }
-          } else if((u || docId) && (now - uTime < 45000)){
-            const opKey = docIdNorm || uNorm;
-            const oMap = f.map ? f.map.stringValue : 'farm';
-            const ox = f.x ? Number(f.x.integerValue || f.x.stringValue || 0) : 0;
-            const oy = f.y ? Number(f.y.integerValue || f.y.stringValue || 0) : 0;
-            const oTitle = f.title ? f.title.stringValue : '';
-            const pName = f.petName ? f.petName.stringValue : '';
-            const pLv = f.petLv ? Number(f.petLv.integerValue || f.petLv.stringValue || 1) : 1;
-            const pPot = f.petPot ? f.petPot.stringValue : 'B';
-            const pEl = f.petEl ? f.petEl.stringValue : 'Thường';
+              }
+            } else if((u || docId) && (fetchNow - uTime < ONLINE_PLAYER_TTL_MS)){
+              const opKey = docIdNorm || uNorm;
+              const oMap = f.map ? f.map.stringValue : 'farm';
+              const ox = f.x ? Number(f.x.integerValue || f.x.stringValue || 0) : 0;
+              const oy = f.y ? Number(f.y.integerValue || f.y.stringValue || 0) : 0;
+              const oTitle = f.title ? f.title.stringValue : '';
+              const pName = f.petName ? f.petName.stringValue : '';
+              const pLv = f.petLv ? Number(f.petLv.integerValue || f.petLv.stringValue || 1) : 1;
+              const pPot = f.petPot ? f.petPot.stringValue : 'B';
+              const pEl = f.petEl ? f.petEl.stringValue : 'Thường';
 
-            let oHoldingFish = null;
-            if(f.holdingFish && f.holdingFish.stringValue){
-              try { oHoldingFish = JSON.parse(f.holdingFish.stringValue); } catch(e){}
-            }
-            let oSpeechBubble = null;
-            if(f.speechBubble && f.speechBubble.stringValue){
-              try { oSpeechBubble = JSON.parse(f.speechBubble.stringValue); } catch(e){}
-            }
+              let oHoldingFish = null;
+              if(f.holdingFish && f.holdingFish.stringValue){
+                try { oHoldingFish = JSON.parse(f.holdingFish.stringValue); } catch(e){}
+              }
+              let oSpeechBubble = null;
+              if(f.speechBubble && f.speechBubble.stringValue){
+                try { oSpeechBubble = JSON.parse(f.speechBubble.stringValue); } catch(e){}
+              }
 
-            if(!onlinePlayers[opKey]){
-              onlinePlayers[opKey] = {
-                id: opKey,
-                username: u || docId, map: oMap, x: ox, y: oy, targetX: ox, targetY: oy,
-                title: oTitle,
-                activePet: pName ? { name: pName, lv: pLv, pot: pPot, el: pEl } : null,
-                holdingFish: oHoldingFish,
-                speechBubble: oSpeechBubble,
-                updatedAt: uTime,
-                moving: false
-              };
-            } else {
-              onlinePlayers[opKey].username = u || docId;
-              onlinePlayers[opKey].map = oMap;
-              onlinePlayers[opKey].targetX = ox;
-              onlinePlayers[opKey].targetY = oy;
-              onlinePlayers[opKey].title = oTitle;
-              onlinePlayers[opKey].activePet = pName ? { name: pName, lv: pLv, pot: pPot, el: pEl } : null;
-              onlinePlayers[opKey].holdingFish = oHoldingFish;
-              onlinePlayers[opKey].speechBubble = oSpeechBubble;
-              onlinePlayers[opKey].updatedAt = uTime;
+              if(!onlinePlayers[opKey]){
+                onlinePlayers[opKey] = {
+                  id: opKey,
+                  username: u || docId, map: oMap, x: ox, y: oy, targetX: ox, targetY: oy,
+                  title: oTitle,
+                  activePet: pName ? { name: pName, lv: pLv, pot: pPot, el: pEl } : null,
+                  holdingFish: oHoldingFish,
+                  speechBubble: oSpeechBubble,
+                  updatedAt: uTime,
+                  moving: false
+                };
+              } else {
+                onlinePlayers[opKey].username = u || docId;
+                onlinePlayers[opKey].map = oMap;
+                onlinePlayers[opKey].targetX = ox;
+                onlinePlayers[opKey].targetY = oy;
+                onlinePlayers[opKey].title = oTitle;
+                onlinePlayers[opKey].activePet = pName ? { name: pName, lv: pLv, pot: pPot, el: pEl } : null;
+                onlinePlayers[opKey].holdingFish = oHoldingFish;
+                onlinePlayers[opKey].speechBubble = oSpeechBubble;
+                onlinePlayers[opKey].updatedAt = uTime;
+              }
             }
-          }
-        });
+          });
+        }
       }
+    } catch(e){}
+    finally {
+      isOnlineListInFlight = false;
     }
-  } catch(e){}
+  }
 
   ensureSimulatedNeighbors();
 }
@@ -5318,7 +5725,7 @@ function drawOnlinePlayers(){
   Object.keys(onlinePlayers).forEach(u => {
     const op = onlinePlayers[u];
     if(op.map !== G.map) return;
-    if(!op.isBot && (now - op.updatedAt > 60000)) return;
+    if(!op.isBot && (now - op.updatedAt > ONLINE_PLAYER_TTL_MS)) return;
     if(op.isBot) op.updatedAt = now;
 
     // Khoảng cách tới mục tiêu cập nhật từ mạng
@@ -5430,14 +5837,16 @@ function drawOnlinePlayers(){
     const pDist = Math.hypot(P.px - op.x, P.py - op.y);
     if(pDist < 80){
       if(pDist < nearestDist){ nearestDist = pDist; nearestOp = op; }
-      const bubbleY = op.title ? (nameY - 32) : (nameY - 26);
-      const pulseA = 0.85 + Math.sin(Date.now() / 150) * 0.15;
-      ctx.fillStyle = `rgba(16,185,129,${pulseA})`;
-      rr(ctx, op.x + 16 - 44, bubbleY, 88, 15, 6); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
-      rr(ctx, op.x + 16 - 44, bubbleY, 88, 15, 6); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⚡ BẤM ĐỂ PK / TRADE', op.x + 16, bubbleY + 10.5);
+      if(FEATURE_PK_TRADE_ENABLED){
+        const bubbleY = op.title ? (nameY - 32) : (nameY - 26);
+        const pulseA = 0.85 + Math.sin(Date.now() / 150) * 0.15;
+        ctx.fillStyle = `rgba(16,185,129,${pulseA})`;
+        rr(ctx, op.x + 16 - 44, bubbleY, 88, 15, 6); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+        rr(ctx, op.x + 16 - 44, bubbleY, 88, 15, 6); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⚡ BẤM ĐỂ PK / TRADE', op.x + 16, bubbleY + 10.5);
+      }
     }
 
     // Khoe Chiến Lợi Phẩm Câu Cá Trên Tay của bạn bè online
@@ -5538,7 +5947,7 @@ function sendChatMessage(text){
   if(input) input.value = '';
   toggleChatDrawer(false);
   notify(`💬 Bạn: "${clean}"`);
-  syncOnlineHeartbeat();
+  syncOnlineHeartbeat({ forceWrite: true });
 }
 
 function sendCustomChatMessage(){
@@ -5673,7 +6082,16 @@ let pkPrepTimeLeft = 5;
 let pkPrepOpponent = null;
 let pkPrepCustomCallback = null;
 
+function applyFeatureFlagsUI(){
+  const displayVal = FEATURE_PK_TRADE_ENABLED ? '' : 'none';
+  ['btn-pi-pk', 'btn-pi-trade', 'quick-chat-pk', 'quick-chat-trade'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.style.display = displayVal;
+  });
+}
+
 function openPKPreparationModal(oppInfo, onConfirmStart){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   pkPrepOpponent = oppInfo;
   pkPrepCustomCallback = onConfirmStart;
   const modal = document.getElementById('modal-pk-prep');
@@ -5796,80 +6214,100 @@ function initLeaderboardSelect(){
   sel.value = curLbFishId;
 }
 
+const LB_CACHE_KEY = 'MIEN_TAY_LB_CACHE_V1';
+
 async function renderLeaderboardContent(){
   initLeaderboardSelect();
   const cEl = document.getElementById('lb-list-content');
   if(!cEl) return;
   cEl.innerHTML = '<div style="text-align:center;padding:15px;color:#94a3b8;font-size:12px">⏳ Đang tải dữ liệu xếp hạng...</div>';
 
-  const myUser = normalizeUsername(getCurrentUser()) || 'Bạn';
-  let rankingList = [];
+  const cacheSubKey = `${curLbTab}:${curLbTab === 'fish' ? (document.getElementById('lb-fish-select')?.value || curLbFishId) : 'all'}`;
+  try {
+    const myUser = normalizeUsername(getCurrentUser()) || 'Bạn';
+    let rankingList = [];
 
-  if(curLbTab === 'fish'){
-    const sel = document.getElementById('lb-fish-select');
-    curLbFishId = sel ? sel.value : 'ca_tra_khung';
-    const curFish = FISH_SPECIES_LIST.find(f => f.id === curLbFishId) || FISH_SPECIES_LIST[0];
-    const myKg = (G.records && G.records.maxFishWeight && G.records.maxFishWeight[curLbFishId]) || 0;
+    if(curLbTab === 'fish'){
+      const sel = document.getElementById('lb-fish-select');
+      curLbFishId = sel ? sel.value : 'ca_tra_khung';
+      const curFish = FISH_SPECIES_LIST.find(f => f.id === curLbFishId) || FISH_SPECIES_LIST[0];
+      const myKg = (G.records && G.records.maxFishWeight && G.records.maxFishWeight[curLbFishId]) || 0;
 
-    rankingList = [
-      { user: myUser, val: `${myKg} kg`, rawVal: myKg, title: curFish.title, isMe: true },
-      { user: 'Út_Cần_Thơ', val: `${(curFish.id==='ca_tra_khung'?14.2:4.6)} kg`, rawVal: (curFish.id==='ca_tra_khung'?14.2:4.6), title: curFish.title },
-      { user: 'Hai_Lúa_Bến_Tre', val: `${(curFish.id==='ca_tra_khung'?12.8:3.9)} kg`, rawVal: (curFish.id==='ca_tra_khung'?12.8:3.9) },
-      { user: 'Ba_Cào_Đồng_Tháp', val: `${(curFish.id==='ca_tra_khung'?11.5:3.2)} kg`, rawVal: (curFish.id==='ca_tra_khung'?11.5:3.2) },
-      { user: 'Sáu_Đước_Cà_Mau', val: `${(curFish.id==='ca_tra_khung'?10.1:2.8)} kg`, rawVal: (curFish.id==='ca_tra_khung'?10.1:2.8) }
-    ];
-  } else if(curLbTab === 'pet'){
-    const myPet = G.pets && G.pets[G.activeIdx];
-    const myPower = myPet ? (myPet.lv * 150 + (myPet.atk || 20) * 3 + (myPet.hp || 100)) : 0;
-    const myPetName = myPet ? `${myPet.name} (Lv.${myPet.lv})` : 'Chưa có';
+      rankingList = [
+        { user: myUser, val: `${myKg} kg`, rawVal: myKg, title: curFish.title, isMe: true },
+        { user: 'Út_Cần_Thơ', val: `${(curFish.id==='ca_tra_khung'?14.2:4.6)} kg`, rawVal: (curFish.id==='ca_tra_khung'?14.2:4.6), title: curFish.title },
+        { user: 'Hai_Lúa_Bến_Tre', val: `${(curFish.id==='ca_tra_khung'?12.8:3.9)} kg`, rawVal: (curFish.id==='ca_tra_khung'?12.8:3.9) },
+        { user: 'Ba_Cào_Đồng_Tháp', val: `${(curFish.id==='ca_tra_khung'?11.5:3.2)} kg`, rawVal: (curFish.id==='ca_tra_khung'?11.5:3.2) },
+        { user: 'Sáu_Đước_Cà_Mau', val: `${(curFish.id==='ca_tra_khung'?10.1:2.8)} kg`, rawVal: (curFish.id==='ca_tra_khung'?10.1:2.8) }
+      ];
+    } else if(curLbTab === 'pet'){
+      const myPet = G.pets && G.pets[G.activeIdx];
+      const myLv = myPet ? (myPet.lv || myPet.level || 1) : 1;
+      const myPower = myPet ? (myLv * 150 + (myPet.atk || 20) * 3 + (myPet.hp || 100)) : 0;
+      const myPetName = myPet ? `${myPet.name} (Lv.${myLv})` : 'Chưa có';
 
-    rankingList = [
-      { user: myUser, val: `${myPower} LC - ${myPetName}`, rawVal: myPower, title: '🔥 Chiến Thần Linh Thú', isMe: true },
-      { user: 'Trùm_Bắt_Thú_An_Giang', val: '2850 LC - Rồng Thần (Lv.10 S)', rawVal: 2850, title: '🔥 Chiến Thần Linh Thú' },
-      { user: 'Đại_Hiệp_Vĩnh_Long', val: '2100 LC - Hổ Rừng Sâu (Lv.9 S)', rawVal: 2100 },
-      { user: 'Bé_Ba_Miệt_Vườn', val: '1650 LC - Rùa Mai Vàng (Lv.7 A)', rawVal: 1650 }
-    ];
-  } else {
-    rankingList = [
-      { user: myUser, val: `${(G.gold||0).toLocaleString()} 🪙 Vàng`, rawVal: G.gold || 0, title: '💰 Phú Hộ Miền Tây', isMe: true },
-      { user: 'Hội_Đồng_Trạch_Bạc_Liêu', val: '1,500,000 🪙 Vàng', rawVal: 1500000, title: '💰 Phú Hộ Miền Tây' },
-      { user: 'Phú_Ông_Sóc_Trăng', val: '850,000 🪙 Vàng', rawVal: 850000 },
-      { user: 'Thương_Gia_Chợ_Nổi', val: '420,000 🪙 Vàng', rawVal: 420000 }
-    ];
-  }
+      rankingList = [
+        { user: myUser, val: `${myPower} LC - ${myPetName}`, rawVal: myPower, title: '🔥 Chiến Thần Linh Thú', isMe: true },
+        { user: 'Trùm_Bắt_Thú_An_Giang', val: '2850 LC - Rồng Thần (Lv.10 S)', rawVal: 2850, title: '🔥 Chiến Thần Linh Thú' },
+        { user: 'Đại_Hiệp_Vĩnh_Long', val: '2100 LC - Hổ Rừng Sâu (Lv.9 S)', rawVal: 2100 },
+        { user: 'Bé_Ba_Miệt_Vườn', val: '1650 LC - Rùa Mai Vàng (Lv.7 A)', rawVal: 1650 }
+      ];
+    } else {
+      rankingList = [
+        { user: myUser, val: `${(G.gold||0).toLocaleString()} 🪙 Vàng`, rawVal: G.gold || 0, title: '💰 Phú Hộ Miền Tây', isMe: true },
+        { user: 'Hội_Đồng_Trạch_Bạc_Liêu', val: '1,500,000 🪙 Vàng', rawVal: 1500000, title: '💰 Phú Hộ Miền Tây' },
+        { user: 'Phú_Ông_Sóc_Trăng', val: '850,000 🪙 Vàng', rawVal: 850000 },
+        { user: 'Thương_Gia_Chợ_Nổi', val: '420,000 🪙 Vàng', rawVal: 420000 }
+      ];
+    }
 
-  rankingList.sort((a,b) => b.rawVal - a.rawVal);
+    rankingList.sort((a,b) => b.rawVal - a.rawVal);
 
-  const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
-  let html = '';
-  rankingList.forEach((item, idx) => {
-    const isTop1 = (idx === 0);
-    const borderCol = isTop1 ? '#facc15' : 'rgba(255,255,255,0.08)';
-    const bg = item.isMe ? 'rgba(56,189,248,0.15)' : 'rgba(15,23,42,0.85)';
-    html += `
-      <div style="display:flex;align-items:center;justify-content:space-between;background:${bg};border:1px solid ${borderCol};border-radius:9px;padding:8px 12px">
-        <div style="display:flex;align-items:center;gap:8px">
-          <span style="font-size:16px">${medals[idx] || (idx+1)}</span>
-          <div>
-            <div style="font-size:12.5px;font-weight:800;color:${item.isMe ? '#38bdf8' : '#f8fafc'}">
-              ${item.user} ${item.isMe ? '<span style="font-size:9.5px;color:#86efac">(Bạn)</span>' : ''}
+    const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+    let html = '';
+    rankingList.forEach((item, idx) => {
+      const isTop1 = (idx === 0);
+      const borderCol = isTop1 ? '#facc15' : 'rgba(255,255,255,0.08)';
+      const bg = item.isMe ? 'rgba(56,189,248,0.15)' : 'rgba(15,23,42,0.85)';
+      html += `
+        <div style="display:flex;align-items:center;justify-content:space-between;background:${bg};border:1px solid ${borderCol};border-radius:9px;padding:8px 12px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:16px">${medals[idx] || (idx+1)}</span>
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:${item.isMe ? '#38bdf8' : '#f8fafc'}">
+                ${item.user} ${item.isMe ? '<span style="font-size:9.5px;color:#86efac">(Bạn)</span>' : ''}
+              </div>
+              ${isTop1 ? `<div style="font-size:10px;font-weight:800;color:#facc15">👑 ${item.title || 'Quán Quân Tuần'} (Hạn 1 tuần)</div>` : ''}
             </div>
-            ${isTop1 ? `<div style="font-size:10px;font-weight:800;color:#facc15">👑 ${item.title || 'Quán Quân Tuần'} (Hạn 1 tuần)</div>` : ''}
+          </div>
+          <div style="text-align:right;font-size:12px;font-weight:800;color:#fde047">
+            ${item.val}
           </div>
         </div>
-        <div style="text-align:right;font-size:12px;font-weight:800;color:#fde047">
-          ${item.val}
-        </div>
+      `;
+    });
+
+    html += `
+      <div style="margin-top:8px;font-size:10px;color:#94a3b8;text-align:center">
+        ⏱️ Tuần hiện tại: <b>${getWeekKey()}</b> | Hết tuần sẽ tự động reset danh hiệu cho tuần mới!
       </div>
     `;
-  });
-
-  html += `
-    <div style="margin-top:8px;font-size:10px;color:#94a3b8;text-align:center">
-      ⏱️ Tuần hiện tại: <b>${getWeekKey()}</b> | Hết tuần sẽ tự động reset danh hiệu cho tuần mới!
-    </div>
-  `;
-  cEl.innerHTML = html;
+    cEl.innerHTML = html;
+    try {
+      const cache = JSON.parse(localStorage.getItem(LB_CACHE_KEY) || '{}');
+      cache[cacheSubKey] = { html, updatedAt: Date.now() };
+      localStorage.setItem(LB_CACHE_KEY, JSON.stringify(cache));
+    } catch(_){}
+  } catch(e){
+    try {
+      const cache = JSON.parse(localStorage.getItem(LB_CACHE_KEY) || '{}');
+      if(cache[cacheSubKey] && cache[cacheSubKey].html){
+        cEl.innerHTML = cache[cacheSubKey].html;
+        return;
+      }
+    } catch(_){}
+    cEl.innerHTML = '<div style="text-align:center;padding:15px;color:#94a3b8;font-size:12px">Bảng xếp hạng tạm thời chưa khả dụng khi ngoại tuyến.</div>';
+  }
 }
 
 function openLeaderboardModal(){
@@ -5901,12 +6339,17 @@ function openPlayerInteractModal(op){
     }
   }
   openMenu('player-interact');
+  const btnPk = document.getElementById('btn-pi-pk');
+  const btnTrade = document.getElementById('btn-pi-trade');
+  if(btnPk) btnPk.style.display = FEATURE_PK_TRADE_ENABLED ? '' : 'none';
+  if(btnTrade) btnTrade.style.display = FEATURE_PK_TRADE_ENABLED ? '' : 'none';
   const m = document.getElementById('modal-player-interact');
   if(m) m.style.zIndex = '99998';
 }
 
 // 1. Thách Đấu PK Pet (Hỗ trợ cả Bot & Người chơi thật Online)
 async function triggerPvPWithSelected(){
+  if(!FEATURE_PK_TRADE_ENABLED){ closeAllMenus(); return; }
   if(!selectedOnlinePlayer){ closeAllMenus(); return; }
   const op = selectedOnlinePlayer;
   closeAllMenus();
@@ -5969,6 +6412,7 @@ async function triggerPvPWithSelected(){
 
 // Xử lý khi có người gửi lời mời tới máy mình
 function handleIncomingOnlineAction(act){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   if(currentIncomingInvite && currentIncomingInvite.time === act.time) return;
   currentIncomingInvite = act;
 
@@ -6002,6 +6446,7 @@ function handleIncomingOnlineAction(act){
 
 // Xử lý phản hồi từ người kia gửi về máy mình
 function handleIncomingOnlineResponse(resp){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const cleanMe = getMyOnlineId();
   fetch(`${FIRESTORE_BASE_URL}/online_players/${encodeURIComponent(cleanMe)}?key=${FIREBASE_CONFIG.apiKey}&updateMask.fieldPaths=incomingResponse`, {
     method: 'PATCH',
@@ -6025,6 +6470,7 @@ function handleIncomingOnlineResponse(resp){
 }
 
 async function acceptPvPInvite(act){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const m = document.getElementById('modal-pvp-invite');
   if(m) m.style.display = 'none';
   const ov = document.getElementById('overlay');
@@ -6076,6 +6522,7 @@ async function acceptPvPInvite(act){
 }
 
 function declinePvPInvite(act){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const m = document.getElementById('modal-pvp-invite');
   if(m) m.style.display = 'none';
   const ov = document.getElementById('overlay');
@@ -6103,6 +6550,7 @@ function declinePvPInvite(act){
 }
 
 function startPvPBattle(op){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const ap = G.pets[G.activeIdx] || { name: 'Gà Đá Chọi', lv: 1, pot: 'B', el: 'Lôi', hp: 100, maxHp: 100, atk: 25, def: 10, spd: 12 };
   const petObj = op.activePet || { name: 'Gà Đá Chọi', lv: 6, pot: 'A', el: 'Lôi' };
   const rawName = petObj.name || 'Gà Đá Chọi';
@@ -6169,6 +6617,7 @@ function getTradeItemMeta(id){
 }
 
 async function triggerTradeWithSelected(){
+  if(!FEATURE_PK_TRADE_ENABLED){ closeAllMenus(); return; }
   if(!selectedOnlinePlayer){ closeAllMenus(); return; }
   const op = selectedOnlinePlayer;
   closeAllMenus();
@@ -6209,6 +6658,7 @@ async function triggerTradeWithSelected(){
 }
 
 async function acceptTradeInvite(act){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const m = document.getElementById('modal-pvp-invite');
   if(m) m.style.display = 'none';
   const ov = document.getElementById('overlay');
@@ -6244,6 +6694,7 @@ async function acceptTradeInvite(act){
 }
 
 function declineTradeInvite(act){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   const m = document.getElementById('modal-pvp-invite');
   if(m) m.style.display = 'none';
   const ov = document.getElementById('overlay');
@@ -6271,6 +6722,7 @@ function declineTradeInvite(act){
 }
 
 function openRealtimeTradeModal(partnerName, sessionId, role){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   closeAllMenus(true);
   activeTradeSessionId = sessionId;
   tradeRole = role;
@@ -6309,6 +6761,10 @@ function openRealtimeTradeModal(partnerName, sessionId, role){
 }
 
 async function syncLiveTradeSession(){
+  if(!FEATURE_PK_TRADE_ENABLED){
+    if(tradeSyncTimer){ clearInterval(tradeSyncTimer); tradeSyncTimer = null; }
+    return;
+  }
   if(!activeTradeSessionId || tradeSwapDone) return;
   try {
     const url = `${FIRESTORE_BASE_URL}/online_trades/${encodeURIComponent(activeTradeSessionId)}?key=${FIREBASE_CONFIG.apiKey}`;
@@ -6345,6 +6801,7 @@ async function syncLiveTradeSession(){
 }
 
 function openTradeModal(){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   if(!currentTradePartner) return;
   closeAllMenus(false);
   activeTradeSessionId = null;
@@ -6447,6 +6904,7 @@ function onTradeOfferChange(){
 }
 
 function pushMyTradeOfferToFirestore(){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   if(!activeTradeSessionId) return;
   const maskPaths = [`gold_${tradeRole}`, `item_${tradeRole}`, `qty_${tradeRole}`, `locked_${tradeRole}`].map(k => `updateMask.fieldPaths=${k}`).join('&');
   const url = `${FIRESTORE_BASE_URL}/online_trades/${encodeURIComponent(activeTradeSessionId)}?key=${FIREBASE_CONFIG.apiKey}&${maskPaths}`;
@@ -6464,6 +6922,7 @@ function pushMyTradeOfferToFirestore(){
 }
 
 function toggleTradeLock(){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   tradeMyLocked = !tradeMyLocked;
   pushMyTradeOfferToFirestore();
   if(!activeTradeSessionId){
@@ -6481,6 +6940,7 @@ function toggleTradeLock(){
 }
 
 function confirmTradeAction(){
+  if(!FEATURE_PK_TRADE_ENABLED) return;
   if(!tradeMyLocked || !tradeOppLocked) return;
   if(tradeMyGold > G.gold){
     notify('❌ Bạn không có đủ số Vàng đã đề xuất!');
@@ -6539,6 +6999,7 @@ function executeFinalTradeSwap(){
 
 // UI RENDERING
 function openMenu(id){
+  if(!FEATURE_PK_TRADE_ENABLED && (id === 'trade' || id === 'pvp-invite' || id === 'pk-prep')) return;
   closeAllMenus(id === 'trade');
   document.getElementById('overlay').style.display='block';
   const m = document.getElementById('modal-'+id);
@@ -6550,12 +7011,12 @@ function openMenu(id){
   else if(id==='mounts') renderMounts();
   else if(id==='fishing') renderFishingModal();
   else if(id==='account') renderAccountModal();
-  else if(id==='leaderboard') openLeaderboardModal();
+  else if(id==='leaderboard') renderLeaderboardContent();
   else if(id==='trade') renderTradeUI();
 }
 function closeAllMenus(keepTrade = false){
   if(!keepTrade){
-    if(activeTradeSessionId){
+    if(FEATURE_PK_TRADE_ENABLED && activeTradeSessionId){
       fetch(`${FIRESTORE_BASE_URL}/online_trades/${encodeURIComponent(activeTradeSessionId)}?key=${FIREBASE_CONFIG.apiKey}&updateMask.fieldPaths=cancelled`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -8145,6 +8606,7 @@ function render(){
 }
 function loop(now){ update(now||0); render(); requestAnimationFrame(loop); }
 
+applyFeatureFlagsUI();
 updateHUD();
 renderAccountModal();
 const hasSave = loadGame();

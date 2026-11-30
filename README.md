@@ -44,10 +44,10 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 
 ### 💾 5. Hệ Thống Lưu Game & Hướng Dẫn Tân Thủ
 * **📖 Sổ Tay Hướng Dẫn Tân Thủ**: Ấn nút `📖` trên thanh HUD để xem lại toàn bộ bí kíp trồng chọt, bắt thú, tư chất S-F và chiến đấu. Nếu là người chơi mới, bảng hướng dẫn sẽ tự động bật lên khi lần đầu vào game!
-* **💾 Lưu & Tải Tiến Trình (LocalStorage + Firebase)**:
-  - Game luôn lưu vào **LocalStorage** của trình duyệt: tự động sau mỗi **30 giây**, hoặc sau khi **thắng trận / bắt pet mới / mua bán**. Người chơi có thể bấm nút `💾` trên thanh HUD để lưu chủ động bất kỳ lúc nào.
-  - Khi **đăng nhập tài khoản**, mỗi lần lưu còn được đồng bộ thêm lên **Firebase (Firestore)**, nên có thể chơi tiếp trên thiết bị khác.
-  - Khi mở game: bản lưu trong máy được tải trước, bản trên mây tải ngầm theo sau — nếu hai bản khác nhau, **bản có thời gian lưu mới hơn sẽ được dùng** (xử lý xung đột theo mốc thời gian lưu).
+* **💾 Lưu & Tải Tiến Trình (Offline-First: LocalStorage + Firebase)**:
+  - Game hoạt động theo hướng **offline-first**: luôn lưu vào **LocalStorage** của trình duyệt (tự động mỗi **30 giây**, hoặc sau khi thắng trận / bắt pet mới / mua bán) và có thể chơi đầy đủ khi mất mạng hoặc chưa đăng nhập. Người chơi có thể bấm nút `💾` trên thanh HUD để lưu chủ động bất kỳ lúc nào.
+  - Khi **đăng nhập tài khoản** và có mạng, dữ liệu lưu tự động chỉ được đồng bộ lên **Firebase (Auth Profile + Firestore)** khi có thay đổi so với lần đồng bộ trước và giãn cách tối thiểu **3 phút** giữa hai lần tự động; lưu tay (`💾`) và đăng xuất sẽ đồng bộ ngay.
+  - Khi mở game: bản lưu trong máy được tải trước, bản trên mây chạy song song với giới hạn chờ **4 giây** — nếu bản trên mây mới hơn và hợp lệ thì được áp dụng, ngược lại dùng bản lưu trên máy. Trường hợp dữ liệu lưu bị hỏng, game tự khôi phục trạng thái mặc định và vẫn mở khóa điều khiển bình thường.
   - Mỗi khi F5 hoặc mở lại trình duyệt, tiến trình game (Tiền, Bản đồ hiện tại, Vị trí nhân vật, Túi đồ, Thú bảo) được khôi phục từ bản lưu gần nhất.
   - Có sẵn nút **Xóa Dữ Liệu & Chơi Lại Từ Đầu** trong sổ tay tân thủ.
 
@@ -88,7 +88,8 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 * Rules hiện tại yêu cầu người dùng phải đăng nhập mới đọc/ghi được dữ liệu, chặn toàn bộ truy cập ẩn danh từ bên ngoài.
 * API key của project được giới hạn chỉ dùng với các API cần thiết (API restrictions trong Google Cloud Console).
 * API key còn được giới hạn theo website (HTTP referrers): chỉ domain GitHub Pages của game và localhost lúc phát triển mới dùng được key này.
-* Mật khẩu tài khoản do **Firebase Authentication** quản lý (đăng ký/đăng nhập qua Firebase Auth, tên tài khoản được ánh xạ thành email nội bộ của game); game **không lưu mật khẩu trong Firestore**.
+* Mật khẩu tài khoản do **Firebase Authentication** quản lý (đăng ký/đăng nhập qua Firebase Auth, tên tài khoản được ánh xạ thành email nội bộ của game); tài liệu người chơi trên **Firestore không ghi và không đọc field `password`**, và panel quản trị cũng không hiển thị mật khẩu.
+* Dữ liệu tài khoản cục bộ trong `localStorage` chỉ lưu trên chính trình duyệt của người chơi để hỗ trợ đăng nhập và chơi tiếp khi ngoại tuyến, không gửi lên Firestore.
 * Tài khoản admin trong game chỉ là tiện ích phía client (hiển thị panel quản trị và danh sách người chơi online), không phải cơ chế phân quyền phía server; tài khoản admin vẫn được bảo vệ bằng mật khẩu Firebase Authentication như mọi tài khoản khác.
 
 ---
