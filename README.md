@@ -63,6 +63,12 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 * **Thành tựu**: 22 cột mốc tích lũy và sưu tập (thu hoạch, câu cá, thắng trận, bắt thú, nấu ăn, kiếm vàng, sưu tầm 8/16 loài, thú đạt Lv.10/Lv.20, chuỗi điểm danh 7 ngày).
 * Cả 3 hệ thống chạy hoàn toàn cục bộ theo ngày giờ trên thiết bị, không phát sinh request mạng riêng và tự động lưu cùng tiến trình save hiện có.
 
+### 🌦️ 8. Mùa Vụ & Chợ Giá Theo Ngày (Offline)
+* **Chu kỳ 4 mùa (3 ngày thật / mùa, đủ 12 ngày 1 vòng)**: `🌸 Xuân → ☀️ Hạ → 🍂 Thu → ❄️ Đông`, suy ra từ ngày local của thiết bị kể từ mốc `2026-01-01`. Giao diện hiển thị nhãn mùa trên HUD, phủ màu nhẹ toàn màn hình và thông báo 1 lần khi sang mùa mới.
+* **Ảnh hưởng mùa lên cây trồng**: Không khóa bất kỳ cây/cá/thú nào. Cây trồng đúng mùa hợp mọc nhanh hơn **20%** (thời gian `× 0.8`) và giá bán nông sản tăng **20%** (`× 1.2`); cây trồng trái mùa đối nghịch (cách 2 mùa) mọc chậm hơn **25%** (`× 1.25`).
+* **Ảnh hưởng mùa lên cá & thú hoang**: Khi câu cá, 3 loài cá đang mùa có trọng số xuất hiện `× 1.5` trong nhóm cá của bản đồ hiện tại. Hệ thống thú hoang xuất hiện theo danh sách cố định từng bản đồ (`forEach` không có trọng số ngẫu nhiên theo loài) nên không áp trọng số nhân riêng.
+* **Chợ giá theo ngày (Tab `💰 Bán Hàng` & Túi đồ)**: Giá bán nông sản và thủy sản biến động tất định theo ngày trong khoảng **0.70× – 1.50×** (làm tròn bội `0.05`), cộng thêm **1 mặt hàng sốt giá** mỗi ngày bán giá **× 2.00** (nhân chồng với hệ số mùa nếu là nông sản hợp mùa). Giá mua hạt giống, vật phẩm và đồ câu không thay đổi. Cả mùa vụ và chợ giá đều chạy cục bộ và không phát sinh request mạng thêm.
+
 ---
 
 ## 🚀 Hướng Dẫn Đăng Lên GitHub Pages (Miễn Phí)

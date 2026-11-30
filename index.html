@@ -366,6 +366,8 @@
         <span id="hud-zone" style="color:#e9d5ff;font-weight:800;font-size:10.5px">🏡 Nông Trại</span>
         <span style="color:#64748b;font-size:10px">·</span>
         <span id="hud-weather" style="color:#fef08a;font-weight:700;font-size:10px">☀️ Ban Ngày</span>
+        <span style="color:#64748b;font-size:10px">·</span>
+        <span id="hud-season" style="color:#f9a8d4;font-weight:800;font-size:10px">🌸 Xuân</span>
       </div>
       <span id="hud-petcount" style="display:none">🐾 1</span>
     </div>
@@ -425,6 +427,7 @@
 
 <!-- CANVAS & MINIMAP -->
 <canvas id="gc" width="960" height="544"></canvas>
+<div id="season-overlay" style="position:fixed;inset:0;pointer-events:none;z-index:25;background-color:transparent;transition:background-color .6s ease"></div>
 
 <div id="minimap-container" style="position:absolute;bottom:10px;right:10px;z-index:30">
   <div class="glass" style="padding:5px;border-radius:10px;border-color:rgba(255,255,255,.15)">
@@ -723,6 +726,9 @@
   <div style="display:flex;gap:8px;padding:0 16px 12px;border-bottom:1px solid rgba(255,255,255,.08)">
     <button id="shop-tab-seeds" class="btn" style="flex:1;padding:8px;border-radius:10px;font-weight:700;font-size:12px;background:linear-gradient(135deg,#15803d,#14532d);color:#fff;border:1px solid rgba(74,222,128,.4)" onclick="switchShopTab('seeds')">
       🌾 Tiệm Hạt Giống
+    </button>
+    <button id="shop-tab-sell" class="btn" style="flex:1;padding:8px;border-radius:10px;font-weight:700;font-size:12px;background:rgba(255,255,255,.05);color:#94a3b8;border:1px solid rgba(255,255,255,.1)" onclick="switchShopTab('sell')">
+      💰 Bán Hàng
     </button>
     <button id="shop-tab-diamonds" class="btn" style="flex:1;padding:8px;border-radius:10px;font-weight:700;font-size:12px;background:rgba(255,255,255,.05);color:#94a3b8;border:1px solid rgba(255,255,255,.1)" onclick="switchShopTab('diamonds')">
       💎 Tiệm Kim Cương
@@ -1094,16 +1100,16 @@ const SVG_ASSETS = {
 };
 
 const CROPS={
-  seed_rice:  {name:'Hạt Lúa Vàng', icon:'🌾',type:'seed',price:15,time:300,  yield:'rice',  amt:2},
-  seed_corn:  {name:'Hạt Bắp Nếp',  icon:'🌽',type:'seed',price:25,time:600,  yield:'corn',  amt:1},
-  seed_banana:{name:'Cây Chuối Xiêm',icon:'🍌',type:'seed',price:40,time:1200, yield:'banana',amt:1},
-  seed_lotus: {name:'Củ Sen Hồng',   icon:'🪷',type:'seed',price:60,time:1800, yield:'lotus', amt:1},
-  seed_ancient_lotus:{name:'Hạt Sen Cổ',icon:'🪷',type:'seed',price:200,time:2700,yield:'cu_sen_ngan_nam',amt:1,fishOnly:true},
-  rice:  {name:'Bông Lúa', icon:'🌾',type:'crop',sell:30},
-  corn:  {name:'Trái Bắp', icon:'🌽',type:'crop',sell:48},
-  banana:{name:'Nải Chuối',icon:'🍌',type:'crop',sell:78},
-  lotus: {name:'Bông Sen', icon:'🪷',type:'crop',sell:115},
-  cu_sen_ngan_nam:{name:'Củ Sen Ngàn Năm',icon:'🪷',type:'crop',sell:800},
+  seed_rice:  {name:'Hạt Lúa Vàng', icon:'🌾',type:'seed',price:15,time:300,  yield:'rice',  amt:2, season:0},
+  seed_corn:  {name:'Hạt Bắp Nếp',  icon:'🌽',type:'seed',price:25,time:600,  yield:'corn',  amt:1, season:1},
+  seed_banana:{name:'Cây Chuối Xiêm',icon:'🍌',type:'seed',price:40,time:1200, yield:'banana',amt:1, season:2},
+  seed_lotus: {name:'Củ Sen Hồng',   icon:'🪷',type:'seed',price:60,time:1800, yield:'lotus', amt:1, season:3},
+  seed_ancient_lotus:{name:'Hạt Sen Cổ',icon:'🪷',type:'seed',price:200,time:2700,yield:'cu_sen_ngan_nam',amt:1,fishOnly:true, season:0},
+  rice:  {name:'Bông Lúa', icon:'🌾',type:'crop',sell:30, season:0},
+  corn:  {name:'Trái Bắp', icon:'🌽',type:'crop',sell:48, season:1},
+  banana:{name:'Nải Chuối',icon:'🍌',type:'crop',sell:78, season:2},
+  lotus: {name:'Bông Sen', icon:'🪷',type:'crop',sell:115, season:3},
+  cu_sen_ngan_nam:{name:'Củ Sen Ngàn Năm',icon:'🪷',type:'crop',sell:800, season:0},
 };
 const FOODS={
   com_lua:    {name:'Cơm Lúa Trắng',  icon:'🍚',heal:20, recipe:{rice:1},  desc:'Hồi 20 HP (Tối đa 3 lần/ngày/pet)'},
@@ -1258,6 +1264,7 @@ function defaultCheckinObj(){ return { lastDate: '', streak: 0 }; }
 function defaultDailyObj(){ return { date: '', quests: [], allDoneClaimed: false }; }
 function defaultStatsObj(){ return { totalHarvest: 0, totalFish: 0, totalBattleWins: 0, totalCooks: 0, totalCatches: 0, totalGoldEarned: 0 }; }
 function defaultAchievementsObj(){ return { claimed: {} }; }
+function defaultSeasonObj(){ return { lastIndex: -1 }; }
 
 const G={
   gold:500, diamond:20, map:'farm',
@@ -1286,7 +1293,8 @@ const G={
   checkin: defaultCheckinObj(),
   daily: defaultDailyObj(),
   stats: defaultStatsObj(),
-  achievements: defaultAchievementsObj()
+  achievements: defaultAchievementsObj(),
+  season: defaultSeasonObj()
 };
 
 // Trạng thái Câu Cá
@@ -4619,6 +4627,7 @@ function loadGame(){
         if(fm) fm.style.display = 'none';
       }
       updateHUD();
+      updateSeasonVisuals();
       if(appliedSource === 'cloud'){
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
@@ -4633,6 +4642,7 @@ function loadGame(){
     } finally {
       isGameInputLocked = false;
     }
+    try { checkSeasonTransitionNotification(); } catch(_){}
   }
 
   if(!curUser || !curPass || !isNavigatorOnline()){
@@ -5312,7 +5322,8 @@ function getGameSaveDataObj(){
     checkin: G.checkin || defaultCheckinObj(),
     daily: G.daily || defaultDailyObj(),
     stats: G.stats || defaultStatsObj(),
-    achievements: G.achievements || defaultAchievementsObj()
+    achievements: G.achievements || defaultAchievementsObj(),
+    season: G.season || defaultSeasonObj()
   };
 }
 
@@ -5340,6 +5351,7 @@ function resetToDefaultGameState(){
   G.daily = defaultDailyObj();
   G.stats = defaultStatsObj();
   G.achievements = defaultAchievementsObj();
+  G.season = defaultSeasonObj();
   P.tx = 14; P.ty = 8; P.px = 14*TS; P.py = 8*TS;
   P.targetPx = null; P.targetPy = null; P.moving = false;
   ensureDailyQuestsForToday();
@@ -5348,6 +5360,7 @@ function resetToDefaultGameState(){
   if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
   updateHUD();
   updateDailyRedDot();
+  updateSeasonVisuals();
 }
 
 function applyGameSaveDataObj(data){
@@ -5434,6 +5447,9 @@ function applyGameSaveDataObj(data){
   const rawAch = (data.achievements && typeof data.achievements === 'object' && !Array.isArray(data.achievements)) ? data.achievements : {};
   const claimedMap = (rawAch.claimed && typeof rawAch.claimed === 'object' && !Array.isArray(rawAch.claimed)) ? { ...rawAch.claimed } : {};
   G.achievements = { claimed: claimedMap };
+  const rawSeason = (data.season && typeof data.season === 'object' && !Array.isArray(data.season)) ? data.season : {};
+  const lastSeasonIdx = Number(rawSeason.lastIndex);
+  G.season = { lastIndex: (Number.isInteger(lastSeasonIdx) && lastSeasonIdx >= -1 && lastSeasonIdx <= 3) ? lastSeasonIdx : -1 };
 
   ensureDailyQuestsForToday();
   _lastTrackedGold = Number(G.gold) || 0;
@@ -5441,6 +5457,7 @@ function applyGameSaveDataObj(data){
   if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
   updateHUD();
   updateDailyRedDot();
+  updateSeasonVisuals();
 }
 
 // Xuất mã đồng bộ Base64 để copy sang thiết bị khác
@@ -6962,6 +6979,173 @@ function maybeAutoOpenDailyCheckin(){
 }
 
 // ═══════════════════════════════════════════════════
+// HỆ THỐNG MÙA VỤ (1 MÙA = 3 NGÀY) & CHỢ GIÁ THEO NGÀY (100% LOCAL)
+// ═══════════════════════════════════════════════════
+const SEASON_EPOCH_LOCAL = new Date(2026, 0, 1);
+const SEASONS = [
+  { index: 0, name: 'Xuân', icon: '🌸', tint: 'rgba(244, 114, 182, 0.08)', color: '#f9a8d4' },
+  { index: 1, name: 'Hạ',   icon: '☀️', tint: 'rgba(250, 204, 21, 0.07)',  color: '#fde047' },
+  { index: 2, name: 'Thu',  icon: '🍂', tint: 'rgba(249, 115, 22, 0.09)',  color: '#fdba74' },
+  { index: 3, name: 'Đông', icon: '❄️', tint: 'rgba(125, 211, 252, 0.09)', color: '#7dd3fc' }
+];
+
+// Danh sách loài đang mùa theo seasonIndex (3 cá + 3 thú hoang)
+const SEASON_HIGHLIGHTS = {
+  0: { fish: ['ca_ro', 'tom_cang', 'ca_sac'],    pets: ['Gà Đá Chọi', 'Mèo Mướp Vườn', 'Thỏ Nhảy Xanh'] },
+  1: { fish: ['ca_loc', 'that_lat', 'cua_ca_mau'], pets: ['Chó Cỏ Giữ Nhà', 'Hổ Vằn Rừng', 'Cua Cát Nhanh'] },
+  2: { fish: ['ca_tre', 'luon_dong', 'muc_ong'], pets: ['Dơi Sương Mù', 'Vượn Hú Đêm', 'Trâu Đồng Bắp'] },
+  3: { fish: ['ca_do', 'tep_rong', 'ca_tra_khung'], pets: ['Rùa Cổ Hồ', 'Quái Đá Nhỏ', 'Bạch Tuộc Sóng'] }
+};
+
+function getCurrentSeason(nowDate = new Date()){
+  const todayMid = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  const epochMid = new Date(SEASON_EPOCH_LOCAL.getFullYear(), SEASON_EPOCH_LOCAL.getMonth(), SEASON_EPOCH_LOCAL.getDate());
+  const daysSinceEpoch = Math.round((todayMid.getTime() - epochMid.getTime()) / 86400000);
+  const seasonIndex = ((Math.floor(daysSinceEpoch / 3) % 4) + 4) % 4;
+  const s = SEASONS[seasonIndex] || SEASONS[0];
+  return { index: s.index, name: s.name, icon: s.icon, tint: s.tint, color: s.color };
+}
+
+function updateSeasonVisuals(nowDate = new Date()){
+  const cur = getCurrentSeason(nowDate);
+  const hudEl = document.getElementById('hud-season');
+  if(hudEl){
+    hudEl.textContent = `${cur.icon} ${cur.name}`;
+    hudEl.style.color = cur.color;
+  }
+  const ovEl = document.getElementById('season-overlay');
+  if(ovEl){
+    ovEl.style.backgroundColor = cur.tint;
+  }
+}
+
+function checkSeasonTransitionNotification(nowDate = new Date()){
+  if(!G.season || typeof G.season !== 'object' || Array.isArray(G.season)){
+    G.season = defaultSeasonObj();
+  }
+  const cur = getCurrentSeason(nowDate);
+  if(G.season.lastIndex === -1){
+    G.season.lastIndex = cur.index;
+    return;
+  }
+  if(G.season.lastIndex !== cur.index){
+    G.season.lastIndex = cur.index;
+    notify(`✨ Đã sang mùa ${cur.icon} ${cur.name}!`);
+    if(!isGameInputLocked) saveGame(true);
+  }
+}
+
+function getCropSeasonStatus(cropKey, nowDate = new Date()){
+  const c = CROPS[cropKey];
+  const pref = (c && typeof c.season === 'number') ? c.season : 0;
+  const cur = getCurrentSeason(nowDate).index;
+  const prefSeason = SEASONS[pref] || SEASONS[0];
+  if(pref === cur){
+    return { status: 'ideal', timeMult: 0.8, priceMult: 1.2, season: prefSeason };
+  }
+  if(Math.abs(pref - cur) === 2){
+    return { status: 'opposite', timeMult: 1.25, priceMult: 1.0, season: prefSeason };
+  }
+  return { status: 'normal', timeMult: 1.0, priceMult: 1.0, season: prefSeason };
+}
+
+function getEffectivePlantTime(seedKey, nowDate = new Date()){
+  const baseTime = (CROPS[seedKey] && CROPS[seedKey].time) || 300;
+  const st = getCropSeasonStatus(seedKey, nowDate);
+  return Math.max(1, Math.round(baseTime * st.timeMult));
+}
+
+function pickSeasonalFishFromPool(pool, nowDate = new Date()){
+  if(!Array.isArray(pool) || pool.length === 0) return 'ca_ro';
+  const curIdx = getCurrentSeason(nowDate).index;
+  const inSeason = (SEASON_HIGHLIGHTS[curIdx] && SEASON_HIGHLIGHTS[curIdx].fish) || [];
+  let totalW = 0;
+  const weights = pool.map(id => {
+    const w = inSeason.includes(id) ? 1.5 : 1.0;
+    totalW += w;
+    return w;
+  });
+  let r = Math.random() * totalW;
+  for(let i = 0; i < pool.length; i++){
+    r -= weights[i];
+    if(r <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+const MARKET_CROP_IDS = ['rice', 'corn', 'banana', 'lotus', 'cu_sen_ngan_nam'];
+const MARKET_FISH_IDS = Object.keys(FISH_DATA);
+const MARKET_SELLABLE_IDS = [...MARKET_CROP_IDS, ...MARKET_FISH_IDS];
+
+function hashStringToUnitFloat(str){
+  let h = 2166136261 >>> 0;
+  for(let i = 0; i < str.length; i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+function getHotItemIdToday(nowDate = new Date()){
+  const dateKey = getLocalDateKey(nowDate);
+  const u = hashStringToUnitFloat('HOT::' + dateKey);
+  const idx = Math.min(MARKET_SELLABLE_IDS.length - 1, Math.floor(u * MARKET_SELLABLE_IDS.length));
+  return MARKET_SELLABLE_IDS[idx];
+}
+
+function getMarketMultiplier(itemId, nowDate = new Date()){
+  if(!MARKET_SELLABLE_IDS.includes(itemId)) return 1.0;
+  if(itemId === getHotItemIdToday(nowDate)) return 2.0;
+  const dateKey = getLocalDateKey(nowDate);
+  const u = hashStringToUnitFloat(dateKey + '::' + itemId);
+  const raw = 0.70 + u * 0.80;
+  const rounded = Math.round(raw * 20) / 20;
+  return Number(Math.max(0.70, Math.min(1.50, rounded)).toFixed(2));
+}
+
+function getMarketItemMeta(itemId){
+  if(CROPS[itemId]){
+    const c = CROPS[itemId];
+    return { id: itemId, name: c.name, icon: c.icon, basePrice: c.sell || 20, isCrop: true };
+  }
+  if(FISH_DATA[itemId]){
+    const f = FISH_DATA[itemId];
+    return { id: itemId, name: f.name, icon: f.icon, basePrice: f.bagSellPrice || 20, isCrop: false };
+  }
+  return { id: itemId, name: itemId, icon: '📦', basePrice: 20, isCrop: false };
+}
+
+function getFinalSellPrice(itemId, nowDate = new Date()){
+  const meta = getMarketItemMeta(itemId);
+  const seasonMult = meta.isCrop ? getCropSeasonStatus(itemId, nowDate).priceMult : 1.0;
+  const marketMult = getMarketMultiplier(itemId, nowDate);
+  return Math.max(1, Math.round(meta.basePrice * seasonMult * marketMult));
+}
+
+function sellMarketItem(itemId, qty = 1){
+  const owned = Number(G.inv[itemId] || 0);
+  const sellQty = Math.min(owned, Math.max(1, Math.floor(Number(qty) || 1)));
+  if(owned <= 0 || sellQty <= 0){
+    notify('❌ Không có mặt hàng này trong túi!');
+    return 0;
+  }
+  const meta = getMarketItemMeta(itemId);
+  const unitPrice = getFinalSellPrice(itemId);
+  const totalGold = unitPrice * sellQty;
+  G.inv[itemId] = owned - sellQty;
+  G.gold = (Number(G.gold) || 0) + totalGold;
+  G.savedAt = Date.now();
+  updateHUD();
+  const bagM = document.getElementById('modal-bag');
+  if(bagM && bagM.style.display === 'flex') renderBag();
+  const shopM = document.getElementById('modal-shop');
+  if(shopM && shopM.style.display === 'flex') renderShop();
+  saveGame(true);
+  notify(`💰 Đã bán ${sellQty}x ${meta.icon} ${meta.name} thu về +${totalGold.toLocaleString()} Tiền!`);
+  return totalGold;
+}
+
+// ═══════════════════════════════════════════════════
 // HỆ THỐNG TƯƠNG TÁC, PK PET & GIAO DỊCH TÀI NGUYÊN
 // ═══════════════════════════════════════════════════
 function openPlayerInteractModal(op){
@@ -7777,12 +7961,23 @@ function renderSeedSelectList(){
   let html = '';
   ownedSeeds.forEach(k => {
     const c = CROPS[k];
+    const st = getCropSeasonStatus(k);
+    const effTime = getEffectivePlantTime(k);
+    const seasonNote = st.status === 'ideal'
+      ? `<span style="color:#4ade80;font-weight:800">${st.season.icon} Đang hợp mùa: mọc nhanh + giá cao</span>`
+      : (st.status === 'opposite'
+        ? `<span style="color:#fca5a5">${st.season.icon} Mùa ${st.season.name} (Trái mùa: mọc chậm 25%)</span>`
+        : `<span style="color:#94a3b8">Hợp mùa ${st.season.icon} ${st.season.name}</span>`);
     html += `
-      <div class="item-card" style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:10px 14px;border-radius:14px">
+      <div class="item-card" style="display:flex;align-items:center;gap:12px;background:${st.status==='ideal'?'rgba(34,197,94,.09)':'rgba(255,255,255,.05)'};border:1px solid ${st.status==='ideal'?'rgba(74,222,128,.45)':'rgba(255,255,255,.1)'};padding:10px 14px;border-radius:14px">
         <div style="font-size:32px;width:44px;height:44px;background:rgba(0,0,0,.3);border-radius:10px;display:flex;align-items:center;justify-content:center">${c.icon}</div>
         <div style="flex:1">
-          <b style="font-size:13.5px;color:#f8fafc">${c.name}</b>
-          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Đang có: <b style="color:#fde047">x${G.inv[k]}</b> · Lớn sau: <b style="color:#38bdf8">${formatCropTime(c.time)}</b></div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b style="font-size:13.5px;color:#f8fafc">${c.name}</b>
+            <span style="font-size:10px;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:8px">${st.season.icon} ${st.season.name}</span>
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Đang có: <b style="color:#fde047">x${G.inv[k]}</b> · Lớn sau: <b style="color:#38bdf8">${formatCropTime(effTime)}</b></div>
+          <div style="font-size:10.5px;margin-top:2px">${seasonNote}</div>
         </div>
         <button class="btn" style="background:linear-gradient(135deg, #15803d, #14532d);color:#fff;font-weight:700;font-size:11.5px;padding:6px 14px;border-radius:10px;border:1px solid rgba(74,222,128,.4);box-shadow:0 4px 12px rgba(0,0,0,.3)" onclick="plantSelectedSeed('${k}')">
           🌱 Gieo
@@ -7794,10 +7989,11 @@ function renderSeedSelectList(){
 
 function plantSelectedSeed(seedKey){
   if(!currentPlantingPlot || (G.inv[seedKey]||0) <= 0) return;
+  const effTime = getEffectivePlantTime(seedKey);
   G.inv[seedKey]--;
   currentPlantingPlot.crop = seedKey;
-  currentPlantingPlot.timer = CROPS[seedKey].time;
-  currentPlantingPlot.max = CROPS[seedKey].time;
+  currentPlantingPlot.timer = effTime;
+  currentPlantingPlot.max = effTime;
   spawnWorldVFX(currentPlantingPlot.tx*TS+16, currentPlantingPlot.ty*TS+16, `🌱 Gieo ${CROPS[seedKey].name}`, '#4ade80');
   notify(`🌱 Gieo thành công ${CROPS[seedKey].name}!`);
   trackGameProgress('plant', 1);
@@ -7859,15 +8055,19 @@ function renderBag(){
   };
 
   ['rice','corn','banana','lotus'].forEach(k=>{
-    if(G.inv[k]>0 && CROPS[k]) h+=`
-    <div class="item-card" style="display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);padding:12px;border-radius:16px">
-      <div style="font-size:36px;width:48px;height:48px;background:rgba(0,0,0,.3);border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 12px rgba(255,255,255,.05)">${CROPS[k].icon}</div>
-      <div style="flex:1">
-        <b style="font-size:14px;color:#f8fafc">${CROPS[k].name}</b>
-        <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Có sẵn: <b style="color:#fde047">${G.inv[k]}</b></div>
-      </div>
-      <button class="btn" style="background:linear-gradient(135deg, #b45309, #78350f);color:#fef08a;font-weight:700;font-size:12px;padding:6px 14px;border-radius:10px;border:1px solid rgba(250,204,21,.3);box-shadow:0 4px 12px rgba(0,0,0,.3)" onclick="G.inv['${k}']--;G.gold+=${CROPS[k].sell||20};G.savedAt=Date.now();updateHUD();renderBag();saveGame(true);notify('💰 Bán ${CROPS[k].name} thu về ${CROPS[k].sell||20} Tiền!');">Bán +${CROPS[k].sell||20}đ</button>
-    </div>`;
+    if(G.inv[k]>0 && CROPS[k]){
+      const sellPrice = getFinalSellPrice(k);
+      const isHot = (k === getHotItemIdToday());
+      h+=`
+      <div class="item-card" style="display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid ${isHot?'rgba(249,115,22,.55)':'rgba(255,255,255,.08)'};padding:12px;border-radius:16px">
+        <div style="font-size:36px;width:48px;height:48px;background:rgba(0,0,0,.3);border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 12px rgba(255,255,255,.05)">${CROPS[k].icon}</div>
+        <div style="flex:1">
+          <b style="font-size:14px;color:#f8fafc">${CROPS[k].name} ${isHot?'🔥':''}</b>
+          <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Có sẵn: <b style="color:#fde047">${G.inv[k]}</b> · Giá hôm nay: <b style="color:#fde047">${sellPrice}đ</b></div>
+        </div>
+        <button class="btn" style="background:linear-gradient(135deg, #b45309, #78350f);color:#fef08a;font-weight:700;font-size:12px;padding:6px 14px;border-radius:10px;border:1px solid rgba(250,204,21,.3);box-shadow:0 4px 12px rgba(0,0,0,.3)" onclick="sellMarketItem('${k}', 1)">Bán +${sellPrice}đ</button>
+      </div>`;
+    }
   });
 
   ['seed_rice','seed_corn','seed_banana','seed_lotus','seed_ancient_lotus'].forEach(k=>{
@@ -7902,18 +8102,23 @@ function renderBag(){
     if(SPECIAL_ITEMS[k]) return; // Đã xử lý ở nhóm SPECIAL_ITEMS
     if((G.inv[k]||0)>0 && FISHING_LOOT[k]){
       const it = FISHING_LOOT[k];
-      const sellPrice = it.bagSellPrice || it.sell || 20;
+      const isMarketFish = !!FISH_DATA[k];
+      const sellPrice = isMarketFish ? getFinalSellPrice(k) : (it.bagSellPrice || it.sell || 20);
+      const isHot = isMarketFish && (k === getHotItemIdToday());
+      const sellCall = isMarketFish
+        ? `sellMarketItem('${k}', 1)`
+        : `G.inv['${k}']--;G.gold+=${sellPrice};G.savedAt=Date.now();updateHUD();renderBag();saveGame(true);notify('💰 Bán ${it.name} thu về ${sellPrice} Tiền!');`;
       h+=`
-      <div class="item-card" style="display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid ${it.type==='trash'?'rgba(148,163,184,.2)':'rgba(56,189,248,.25)'};padding:12px;border-radius:16px">
+      <div class="item-card" style="display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid ${isHot?'rgba(249,115,22,.55)':(it.type==='trash'?'rgba(148,163,184,.2)':'rgba(56,189,248,.25)')};padding:12px;border-radius:16px">
         <div style="font-size:36px;width:48px;height:48px;background:rgba(0,0,0,.3);border-radius:12px;display:flex;align-items:center;justify-content:center">${it.icon}</div>
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:6px">
-            <b style="font-size:14px;color:#f8fafc">${it.name}</b>
+            <b style="font-size:14px;color:#f8fafc">${it.name} ${isHot?'🔥':''}</b>
             <span style="font-size:10px;background:${it.type==='trash'?'rgba(148,163,184,.2)':'rgba(56,189,248,.2)'};color:${it.type==='trash'?'#94a3b8':'#38bdf8'};padding:1px 6px;border-radius:6px">${it.type==='trash'?'Đồng nát':'Thủy sản'}</span>
           </div>
           <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">Số lượng: <b style="color:#fde047">x${G.inv[k]}</b> · ${it.desc}</div>
         </div>
-        <button class="btn" style="background:linear-gradient(135deg, #b45309, #78350f);color:#fef08a;font-weight:700;font-size:12px;padding:6px 14px;border-radius:10px;border:1px solid rgba(250,204,21,.3);box-shadow:0 4px 12px rgba(0,0,0,.3)" onclick="G.inv['${k}']--;G.gold+=${sellPrice};G.savedAt=Date.now();updateHUD();renderBag();saveGame(true);notify('💰 Bán ${it.name} thu về ${sellPrice} Tiền!');">Bán +${sellPrice}đ</button>
+        <button class="btn" style="background:linear-gradient(135deg, #b45309, #78350f);color:#fef08a;font-weight:700;font-size:12px;padding:6px 14px;border-radius:10px;border:1px solid rgba(250,204,21,.3);box-shadow:0 4px 12px rgba(0,0,0,.3)" onclick="${sellCall}">Bán +${sellPrice}đ</button>
       </div>`;
     }
   });
@@ -7972,13 +8177,29 @@ let currentShopTab = 'seeds';
 function switchShopTab(tab){
   currentShopTab = tab;
   const btnSeeds = document.getElementById('shop-tab-seeds');
+  const btnSell = document.getElementById('shop-tab-sell');
   const btnDia = document.getElementById('shop-tab-diamonds');
-  if(tab === 'seeds'){
-    if(btnSeeds) { btnSeeds.style.background = 'linear-gradient(135deg,#15803d,#14532d)'; btnSeeds.style.color = '#fff'; btnSeeds.style.borderColor = 'rgba(74,222,128,.4)'; }
-    if(btnDia) { btnDia.style.background = 'rgba(255,255,255,.05)'; btnDia.style.color = '#94a3b8'; btnDia.style.borderColor = 'rgba(255,255,255,.1)'; }
-  } else {
-    if(btnSeeds) { btnSeeds.style.background = 'rgba(255,255,255,.05)'; btnSeeds.style.color = '#94a3b8'; btnSeeds.style.borderColor = 'rgba(255,255,255,.1)'; }
-    if(btnDia) { btnDia.style.background = 'linear-gradient(135deg,#0284c7,#0369a1)'; btnDia.style.color = '#fff'; btnDia.style.borderColor = 'rgba(56,189,248,.4)'; }
+  const inactive = (btn) => {
+    if(!btn) return;
+    btn.style.background = 'rgba(255,255,255,.05)';
+    btn.style.color = '#94a3b8';
+    btn.style.borderColor = 'rgba(255,255,255,.1)';
+  };
+  inactive(btnSeeds);
+  inactive(btnSell);
+  inactive(btnDia);
+  if(tab === 'seeds' && btnSeeds){
+    btnSeeds.style.background = 'linear-gradient(135deg,#15803d,#14532d)';
+    btnSeeds.style.color = '#fff';
+    btnSeeds.style.borderColor = 'rgba(74,222,128,.4)';
+  } else if(tab === 'sell' && btnSell){
+    btnSell.style.background = 'linear-gradient(135deg,#d97706,#92400e)';
+    btnSell.style.color = '#fff';
+    btnSell.style.borderColor = 'rgba(250,204,21,.45)';
+  } else if(btnDia){
+    btnDia.style.background = 'linear-gradient(135deg,#0284c7,#0369a1)';
+    btnDia.style.color = '#fff';
+    btnDia.style.borderColor = 'rgba(56,189,248,.4)';
   }
   renderShop();
 }
@@ -8000,16 +8221,76 @@ function renderShop(){
     ['seed_rice','seed_corn','seed_banana','seed_lotus'].forEach(k=>{
       const c=CROPS[k];
       const canBuy = G.gold >= c.price;
+      const st = getCropSeasonStatus(k);
+      const effTime = getEffectivePlantTime(k);
+      const seasonLine = st.status === 'ideal'
+        ? `<div style="font-size:10.5px;color:#4ade80;font-weight:800;margin-top:2px">${st.season.icon} Đang hợp mùa: mọc nhanh + giá cao</div>`
+        : (st.status === 'opposite'
+          ? `<div style="font-size:10.5px;color:#fca5a5;margin-top:2px">${st.season.icon} Hợp mùa ${st.season.name} (Hiện trái mùa: mọc chậm 25%)</div>`
+          : `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${st.season.icon} Hợp mùa ${st.season.name}</div>`);
       h+=`
-      <div class="item-card" style="display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);padding:12px;border-radius:16px">
+      <div class="item-card" style="display:flex;align-items:center;gap:14px;background:${st.status==='ideal'?'rgba(34,197,94,.08)':'rgba(255,255,255,.05)'};border:1px solid ${st.status==='ideal'?'rgba(74,222,128,.45)':'rgba(255,255,255,.08)'};padding:12px;border-radius:16px">
         <div style="font-size:36px;width:48px;height:48px;background:rgba(0,0,0,.3);border-radius:12px;display:flex;align-items:center;justify-content:center">${c.icon}</div>
         <div style="flex:1">
-          <b style="font-size:14px;color:#f8fafc">${c.name}</b>
-          <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px">
-            Giá: <b style="color:#fde047">${c.price} Tiền</b> · Chín sau: <b style="color:#60a5fa">${formatCropTime(c.time)}</b>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b style="font-size:14px;color:#f8fafc">${c.name}</b>
+            <span style="font-size:10px;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:8px;color:${st.season.color}">${st.season.icon} ${st.season.name}</span>
           </div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px">
+            Giá: <b style="color:#fde047">${c.price} Tiền</b> · Chín sau: <b style="color:#60a5fa">${formatCropTime(effTime)}</b>
+          </div>
+          ${seasonLine}
         </div>
         <button class="btn" style="background:${canBuy?'linear-gradient(135deg, #15803d, #14532d)':'#334155'};color:${canBuy?'#fff':'#94a3b8'};font-weight:700;font-size:12px;padding:6px 16px;border-radius:10px;border:1px solid ${canBuy?'rgba(74,222,128,.4)':'transparent'};box-shadow:0 4px 12px rgba(0,0,0,.25)" onclick="buySeedItem('${k}', ${c.price})">Mua</button>
+      </div>`;
+    });
+  } else if(currentShopTab === 'sell'){
+    const curSeason = getCurrentSeason();
+    const hotId = getHotItemIdToday();
+    const hotMeta = getMarketItemMeta(hotId);
+    h += `
+      <div id="market-hot-banner" style="background:linear-gradient(135deg,rgba(234,88,12,0.22),rgba(234,179,8,0.16));border:1.5px solid #f97316;border-radius:14px;padding:10px 12px;text-align:center">
+        <div style="font-size:12.5px;font-weight:900;color:#fde047">🔥 Hôm nay sốt giá: ${hotMeta.icon} ${hotMeta.name} — bán ×2</div>
+        <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px">Mùa hiện tại: <b style="color:${curSeason.color}">${curSeason.icon} ${curSeason.name}</b> · Nông sản hợp mùa bán thêm +20%</div>
+      </div>
+    `;
+    MARKET_SELLABLE_IDS.forEach(id => {
+      const meta = getMarketItemMeta(id);
+      const owned = Number(G.inv[id] || 0);
+      const finalPrice = getFinalSellPrice(id);
+      const isHot = (id === hotId);
+      const pct = Math.round(((finalPrice / meta.basePrice) - 1) * 100);
+      const pctBadge = pct > 0
+        ? `<span style="color:#4ade80;font-weight:800;font-size:11px">▲ +${pct}%</span>`
+        : (pct < 0
+          ? `<span style="color:#f87171;font-weight:800;font-size:11px">▼ ${pct}%</span>`
+          : `<span style="color:#94a3b8;font-weight:700;font-size:11px">— 0%</span>`);
+      const cropSt = meta.isCrop ? getCropSeasonStatus(id) : null;
+      const seasonBadge = (cropSt && cropSt.status === 'ideal')
+        ? `<span style="font-size:9.5px;background:rgba(74,222,128,.2);color:#4ade80;padding:1px 6px;border-radius:8px;font-weight:800">${cropSt.season.icon} Hợp mùa +20%</span>`
+        : '';
+      const cardBorder = isHot ? '1.5px solid #f97316' : '1px solid rgba(255,255,255,.08)';
+      const cardBg = isHot ? 'rgba(249,115,22,.12)' : 'rgba(255,255,255,.05)';
+      h += `
+      <div class="item-card" style="display:flex;align-items:center;gap:12px;background:${cardBg};border:${cardBorder};padding:10px 12px;border-radius:14px">
+        <div style="font-size:30px;width:42px;height:42px;background:rgba(0,0,0,.3);border-radius:10px;display:flex;align-items:center;justify-content:center">${meta.icon}</div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b style="font-size:13px;color:${isHot?'#fde047':'#f8fafc'}">${isHot?'🔥 ':''}${meta.name}</b>
+            ${seasonBadge}
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span>Bán: <b style="color:#fde047">${finalPrice}đ</b> <span style="color:#64748b">(gốc ${meta.basePrice}đ)</span></span>
+            ${pctBadge}
+            <span>· Có: <b style="color:${owned>0?'#38bdf8':'#64748b'}">x${owned}</b></span>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px">
+          ${owned > 0
+            ? `<button class="btn" style="background:linear-gradient(135deg,#d97706,#92400e);color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px" onclick="sellMarketItem('${id}', 1)">Bán 1</button>` +
+              (owned > 1 ? `<button class="btn" style="background:linear-gradient(135deg,#15803d,#14532d);color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px" onclick="sellMarketItem('${id}', ${owned})">Hết</button>` : '')
+            : `<span style="font-size:10.5px;color:#64748b;padding:6px 8px">Hết hàng</span>`}
+        </div>
       </div>`;
     });
   } else {
@@ -8516,7 +8797,7 @@ function openFishResultModal(fishId, kg, isNewRecord){
   const modal = document.getElementById('modal-fish-result');
   if(modal) modal.style.display = 'none';
 
-  const sellGold = Math.round((fish.pricePerKg || 100) * kg);
+  const sellGold = Math.round((fish.pricePerKg || 100) * kg * getMarketMultiplier(fishId));
 
   // Vào thế CẦM TRÊN TAY ĐỂ KHOE với bạn bè online
   P.holdingFish = {
@@ -8753,7 +9034,7 @@ function handleFishingInteraction(){
     } else {
       // 80% Nhánh A: Thủy sản
       const pool = FISHING_POOLS[G.map] || FISHING_POOLS.farm;
-      const fishId = pool[Math.floor(Math.random() * pool.length)];
+      const fishId = pickSeasonalFishFromPool(pool);
       const fDef = FISH_DATA[fishId] || { name: fishId, icon: '🐟', minKg: 0.5, maxKg: 1.5, pricePerKg: 100 };
       const rawKg = fDef.minKg + Math.random() * (fDef.maxKg - fDef.minKg);
       const kg = Number(rawKg.toFixed(1));
@@ -9119,6 +9400,8 @@ const POT_HOURLY_HEAL_RATES = {
 
 setInterval(()=>{
   checkGoldEarnedDelta();
+  updateSeasonVisuals();
+  if(!isGameInputLocked) checkSeasonTransitionNotification();
   // Kiểm tra hồi máu thụ động mỗi 1 tiếng (3600000 ms)
   const now = Date.now();
   if(!G.lastHourlyHeal) G.lastHourlyHeal = now;
@@ -9263,12 +9546,14 @@ ensureDailyQuestsForToday();
 _lastTrackedGold = Number(G.gold) || 0;
 updateHUD();
 updateDailyRedDot();
+updateSeasonVisuals();
 renderAccountModal();
 const hasSave = loadGame();
 if(hasSave){
   notify('💾 Đã tải dữ liệu game đã lưu!');
   setTimeout(maybeAutoOpenDailyCheckin, 650);
 } else {
+  checkSeasonTransitionNotification();
   setTimeout(()=> openMenu('guide'), 500);
 }
 spawnWildPetsForMap(G.map); loop(0);
