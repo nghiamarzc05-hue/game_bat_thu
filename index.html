@@ -831,7 +831,7 @@
 </div>
 
 <!-- MODAL TƯƠNG TÁC NGƯỜI CHƠI (PK & GIAO DỊCH) -->
-<div id="modal-player-interact" class="glass modal-box" style="width:380px;max-width:92vw;text-align:center;padding:20px 16px">
+<div id="modal-player-interact" class="glass modal-box" style="width:380px;max-width:92vw;text-align:center;padding:20px 16px;z-index:99998">
   <div class="modal-header" style="justify-content:center;position:relative">
     <h3 style="color:#38bdf8"><i class="fa-solid fa-user-tag"></i> Người Chơi Trực Tuyến</h3>
     <button onclick="closeAllMenus()" style="position:absolute;right:0;top:0">×</button>
@@ -855,7 +855,7 @@
 </div>
 
 <!-- MODAL GIAO DỊCH TÀI NGUYÊN (TRỪ KIM CƯƠNG) -->
-<div id="modal-trade" class="glass modal-box" style="width:480px;max-width:94vw">
+<div id="modal-trade" class="glass modal-box" style="width:480px;max-width:94vw;z-index:99998">
   <div class="modal-header">
     <h3 style="color:#10b981"><i class="fa-solid fa-handshake"></i> Sàn Giao Dịch Miền Tây</h3>
     <button onclick="closeAllMenus()">×</button>
@@ -4354,7 +4354,10 @@ async function syncPlayerToFirebaseCloud(username, password, saveObj){
     if(authData && authData.idToken) token = authData.idToken;
   }
   const okAuth = await firebaseAuthSaveProfile(token, username, saveObj);
-  const okFs = await firestoreSavePlayerDoc(username, password, saveObj, token);
+  let okFs = false;
+  if(Date.now() >= firestoreBlockedUntil){
+    okFs = await firestoreSavePlayerDoc(username, password, saveObj, token);
+  }
   return okAuth || okFs;
 }
 
@@ -4445,8 +4448,10 @@ function loadGame(){
       const authRes = await firebaseAuthRestCall('signin', curUser, curPass);
       const tok = authRes && authRes.idToken;
       let cloudSave = null;
-      const fsDoc = await firestoreGetPlayerDoc(curUser, tok);
-      if(fsDoc && fsDoc.gameData) cloudSave = fsDoc.gameData;
+      if(Date.now() >= firestoreBlockedUntil){
+        const fsDoc = await firestoreGetPlayerDoc(curUser, tok);
+        if(fsDoc && fsDoc.gameData) cloudSave = fsDoc.gameData;
+      }
       if(!cloudSave && tok) cloudSave = await firebaseAuthLoadProfile(tok);
       return cloudSave;
     } catch(e){
@@ -4700,9 +4705,11 @@ async function handleAuthSubmit(){
       if(authRes && authRes.idToken){
         const tok = authRes.idToken;
         let cloudSave = null;
-        // Ưu tiên đọc từ Firestore nếu Rules đã mở, hoặc đọc từ Firebase Auth Cloud Profile
-        const fsDoc = await firestoreGetPlayerDoc(username, tok);
-        if(fsDoc && fsDoc.gameData) cloudSave = fsDoc.gameData;
+        // Ưu tiên đọc từ Firestore nếu còn hạn mức, hoặc đọc từ Firebase Auth Cloud Profile
+        if(Date.now() >= firestoreBlockedUntil){
+          const fsDoc = await firestoreGetPlayerDoc(username, tok);
+          if(fsDoc && fsDoc.gameData) cloudSave = fsDoc.gameData;
+        }
         if(!cloudSave) cloudSave = await firebaseAuthLoadProfile(tok);
 
         localStorage.setItem(CURRENT_USER_KEY, username);
@@ -5089,6 +5096,18 @@ function getPlayerWeeklyTitle(username){
   return '';
 }
 
+// Bảng Linh Thú icon toàn cục chống lỗi ReferenceError
+const PETS = {
+  'Gà Đá Chọi': { icon: '🐓' },
+  'Chó Cỏ Giữ Nhà': { icon: '🐕' },
+  'Mèo Mướp Vườn': { icon: '🐱' },
+  'Hổ Vằn Rừng': { icon: '🐅' },
+  'Trâu Rừng U Minh': { icon: '🐃' },
+  'Rùa Cổ Đại Núi Cấm': { icon: '🐢' },
+  'Cá Sấu Chúa Năm Căn': { icon: '🐊' },
+  'Rồng Thần Cổ': { icon: '🐉' }
+};
+
 // Gửi tọa độ & Trạng thái lên Firebase Online Players (Mượt mà, thích ứng nhịp di chuyển)
 let lastHeartbeatTime = 0;
 let lastHeartbeatPos = { x: 0, y: 0, map: '' };
@@ -5101,21 +5120,30 @@ function updateNearbyPlayerHUD(op){
   if(!nearbyPlayerHUDElement){
     nearbyPlayerHUDElement = document.createElement('div');
     nearbyPlayerHUDElement.id = 'btn-nearby-pill';
-    nearbyPlayerHUDElement.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:9000;display:none;background:linear-gradient(135deg,#0ea5e9,#0284c7);border:1.5px solid #7dd3fc;box-shadow:0 8px 24px rgba(0,0,0,0.5);border-radius:24px;padding:8px 18px;font-size:12px;font-weight:900;color:#fff;cursor:pointer;align-items:center;gap:8px';
-    document.body.appendChild(nearbyPlayerHUDElement);
+    nearbyPlayerHUDElement.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:9000;display:none;background:linear-gradient(135deg,#0ea5e9,#0284c7);border:1.5px solid #7dd3fc;box-shadow:0 8px 24px rgba(0,0,0,0.5);border-radius:24px;padding:8px 18px;font-size:12px;font-weight:900;color:#fff;cursor:pointer;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent;user-select:none';
+    const wrapEl = document.getElementById('wrap') || document.body;
+    wrapEl.appendChild(nearbyPlayerHUDElement);
   }
   if(op && !battle.active && G.map !== 'home'){
     nearbyPlayerHUDElement.style.display = 'flex';
     nearbyPlayerHUDElement.innerHTML = `<span>🤝 Gặp [${op.username}]</span> <span style="background:#fde047;color:#0f172a;font-size:10px;padding:2px 8px;border-radius:12px;font-weight:800">PK & Trade</span>`;
-    nearbyPlayerHUDElement.onclick = () => openPlayerInteractModal(op);
+    nearbyPlayerHUDElement.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openPlayerInteractModal(op); };
+    nearbyPlayerHUDElement.ontouchend = (e) => { e.preventDefault(); e.stopPropagation(); openPlayerInteractModal(op); };
   } else {
     nearbyPlayerHUDElement.style.display = 'none';
   }
 }
 
+let firestoreBlockedUntil = 0;
+let firestoreQuotaWarned = false;
+
 async function syncOnlineHeartbeat(){
+  if(Date.now() < firestoreBlockedUntil) {
+    ensureSimulatedNeighbors();
+    return;
+  }
   const isMoving = P.moving || Math.hypot(P.px - lastHeartbeatPos.x, P.py - lastHeartbeatPos.y) > 8;
-  const heartbeatThreshold = isMoving ? 550 : 1600;
+  const heartbeatThreshold = isMoving ? 2800 : 6000;
   if(Date.now() - lastHeartbeatTime < heartbeatThreshold) return;
   lastHeartbeatTime = Date.now();
   lastHeartbeatPos = { x: P.px, y: P.py, map: G.map };
@@ -5160,12 +5188,22 @@ async function syncOnlineHeartbeat(){
       method: 'PATCH',
       headers: authHeaders,
       body: JSON.stringify(body)
+    }).then(r => {
+      if(r.status === 429){
+        firestoreBlockedUntil = Date.now() + 60000;
+      }
     }).catch(()=>{});
   } catch(e){}
 
   try {
-    const listRes = await fetch(`${FIRESTORE_BASE_URL}/online_players?pageSize=50&key=${FIREBASE_CONFIG.apiKey}`, { headers: authHeaders });
-    if(listRes.ok){
+    const listRes = await fetch(`${FIRESTORE_BASE_URL}/online_players?pageSize=15&key=${FIREBASE_CONFIG.apiKey}`, { headers: authHeaders });
+    if(listRes.status === 429){
+      firestoreBlockedUntil = Date.now() + 60000;
+      if(!firestoreQuotaWarned){
+        firestoreQuotaWarned = true;
+        console.warn('⚠️ Google Firestore: Hạn mức miễn phí hôm nay đã đầy (429 Quota Exceeded). Hệ thống giữ an toàn và bật Bot mô phỏng.');
+      }
+    } else if(listRes.ok){
       const data = await listRes.json();
       if(data.documents && Array.isArray(data.documents)){
         const now = Date.now();
@@ -5248,7 +5286,8 @@ async function syncOnlineHeartbeat(){
 }
 
 function ensureSimulatedNeighbors(){
-  if(Object.keys(onlinePlayers).length === 0){
+  const realPlayersCount = Object.keys(onlinePlayers).filter(k => !onlinePlayers[k].isBot).length;
+  if(realPlayersCount === 0){
     const bots = [
       { u: 'Út_Bình_Đại', map: 'farm', x: 12 * 32, y: 7 * 32, title: '🐟 Đệ Nhất Cá Rô', pet: { name: 'Gà Đá Chọi', lv: 6, pot: 'A', el: 'Lôi' } },
       { u: 'Hai_Lúa_Tiền_Giang', map: 'farm', x: 18 * 32, y: 11 * 32, title: '🌾 Phú Hộ Miền Tây', pet: { name: 'Chó Cỏ Giữ Nhà', lv: 8, pot: 'S', el: 'Thổ' } }
@@ -5259,6 +5298,8 @@ function ensureSimulatedNeighbors(){
           username: b.u, map: b.map, x: b.x, y: b.y, targetX: b.x, targetY: b.y,
           title: b.title, activePet: b.pet, updatedAt: Date.now(), isBot: true
         };
+      } else if(onlinePlayers[b.u].isBot){
+        onlinePlayers[b.u].updatedAt = Date.now();
       }
     });
   }
@@ -5277,7 +5318,8 @@ function drawOnlinePlayers(){
   Object.keys(onlinePlayers).forEach(u => {
     const op = onlinePlayers[u];
     if(op.map !== G.map) return;
-    if(now - op.updatedAt > 60000) return;
+    if(!op.isBot && (now - op.updatedAt > 60000)) return;
+    if(op.isBot) op.updatedAt = now;
 
     // Khoảng cách tới mục tiêu cập nhật từ mạng
     const dx = op.targetX - op.x;
@@ -5411,9 +5453,9 @@ function drawOnlinePlayers(){
 
     ctx.restore();
 
-    // Vùng chạm nút lớn (80x80px) để tương tác tức thì
+    // Vùng chạm nút lớn bao trùm nhân vật & nhãn PK để tương tác tức thì
     canvas._worldBtns.push({
-      x: op.x - 24, y: op.y - 36, w: 80, h: 80,
+      x: op.x - 36, y: op.y - 65, w: 104, h: 110,
       fn: () => openPlayerInteractModal(op)
     });
   });
@@ -5852,13 +5894,15 @@ function openPlayerInteractModal(op){
   if(petEl){
     if(op.activePet){
       const pName = op.activePet.name || 'Gà Đá Chọi';
-      const icon = (PETS[pName] && PETS[pName].icon) || '🐾';
+      const icon = (typeof PETS !== 'undefined' && PETS[pName] && PETS[pName].icon) || '🐾';
       petEl.innerHTML = `<span style="font-size:18px">${icon}</span> <span style="color:#fde047;font-weight:800">${pName}</span> (Cấp ${op.activePet.lv || 1} - Tư chất ${op.activePet.pot || 'B'} - Hệ ${op.activePet.el || 'Lôi'})`;
     } else {
       petEl.textContent = 'Chưa xuất chiến';
     }
   }
   openMenu('player-interact');
+  const m = document.getElementById('modal-player-interact');
+  if(m) m.style.zIndex = '99998';
 }
 
 // 1. Thách Đấu PK Pet (Hỗ trợ cả Bot & Người chơi thật Online)
@@ -6068,7 +6112,7 @@ function startPvPBattle(op){
     name: `${rawName} (${op.username})`,
     petName: rawName,
     rawName: rawName,
-    icon: (PETS[rawName] && PETS[rawName].icon) || '🐾',
+    icon: (typeof PETS !== 'undefined' && PETS[rawName] && PETS[rawName].icon) || '🐾',
     el: petObj.el || 'Lôi',
     pot: petObj.pot || 'S',
     level: petObj.lv || 1,
@@ -6087,8 +6131,8 @@ function startPvPBattle(op){
   battle.wildRef = null;
   battle.pet = { ...ap };
   battle.enemy = { ...oppPetTmpl };
-  battle.playerHP = ap.hp;
-  battle.playerMaxHP = ap.maxHp;
+  battle.playerHP = ap.hp || ap.maxHp || 100;
+  battle.playerMaxHP = ap.maxHp || 100;
   battle.enemyHP = oppPetTmpl.hp;
   battle.enemyMaxHP = oppPetTmpl.maxHp;
   battle.turn = 'player';
@@ -6304,6 +6348,7 @@ function openTradeModal(){
   if(!currentTradePartner) return;
   closeAllMenus(false);
   activeTradeSessionId = null;
+  tradeSwapDone = false;
   tradeMyGold = 0;
   tradeMyItemId = '';
   tradeMyItemQty = 1;
@@ -6317,7 +6362,10 @@ function openTradeModal(){
 
   document.getElementById('overlay').style.display = 'block';
   const m = document.getElementById('modal-trade');
-  if(m) m.style.display = 'flex';
+  if(m) {
+    m.style.display = 'flex';
+    m.style.zIndex = '99998';
+  }
   renderTradeUI();
 }
 
