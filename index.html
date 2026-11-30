@@ -397,6 +397,13 @@
       <div class="app-icon-box" style="background:linear-gradient(135deg,#06b6d4,#0e7490)">🛵</div>
       <span class="app-icon-label">Nhà Xe</span>
     </button>
+    <button id="btn-daily-hub" onclick="openDailyHubModal()" class="app-icon-btn" title="Điểm Danh, Nhiệm Vụ Ngày & Thành Tựu">
+      <div class="app-icon-box" style="background:linear-gradient(135deg,#ec4899,#9d174d);border-color:#fbcfe8">
+        📋
+        <span id="daily-red-dot" style="display:none;position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:1.5px solid #fff;box-shadow:0 0 8px rgba(239,68,68,0.9)"></span>
+      </div>
+      <span class="app-icon-label" style="color:#fbcfe8">Hằng ngày</span>
+    </button>
     <button onclick="openMenu('leaderboard')" class="app-icon-btn" title="Bảng Xếp Hạng & Danh Hiệu Tuần">
       <div class="app-icon-box" style="background:linear-gradient(135deg,#eab308,#ca8a04);border-color:#fef08a">🏆</div>
       <span class="app-icon-label" style="color:#fde047">BXH</span>
@@ -830,6 +837,31 @@
   </div>
 </div>
 
+<!-- MODAL ĐIỂM DANH, NHIỆM VỤ NGÀY & THÀNH TỰU (100% LOCAL) -->
+<div id="modal-daily-hub" class="glass modal-box" style="width:500px;max-width:94vw">
+  <div class="modal-header">
+    <h3 style="color:#fde047"><span>📋</span> Hằng Ngày &amp; Thành Tựu</h3>
+    <button onclick="closeAllMenus()">×</button>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button id="daily-tab-checkin" onclick="switchDailyHubTab('checkin')" class="btn" style="flex:1;position:relative;background:#eab308;color:#0f172a;font-weight:800;font-size:11.5px;padding:8px 6px;border-radius:10px">
+      📅 Điểm danh
+      <span id="daily-tab-dot-checkin" style="display:none;position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ef4444"></span>
+    </button>
+    <button id="daily-tab-quests" onclick="switchDailyHubTab('quests')" class="btn" style="flex:1;position:relative;background:rgba(255,255,255,0.08);color:#cbd5e1;font-weight:700;font-size:11.5px;padding:8px 6px;border-radius:10px">
+      📜 Nhiệm vụ
+      <span id="daily-tab-dot-quests" style="display:none;position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ef4444"></span>
+    </button>
+    <button id="daily-tab-achievements" onclick="switchDailyHubTab('achievements')" class="btn" style="flex:1;position:relative;background:rgba(255,255,255,0.08);color:#cbd5e1;font-weight:700;font-size:11.5px;padding:8px 6px;border-radius:10px">
+      🏅 Thành tựu
+      <span id="daily-tab-dot-achievements" style="display:none;position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ef4444"></span>
+    </button>
+  </div>
+  <div id="daily-hub-content" class="scrollbar modal-content" style="max-height:66vh">
+    <!-- Injected via JS -->
+  </div>
+</div>
+
 <!-- MODAL TƯƠNG TÁC NGƯỜI CHƠI (PK & GIAO DỊCH) -->
 <div id="modal-player-interact" class="glass modal-box" style="width:380px;max-width:92vw;text-align:center;padding:20px 16px;z-index:99998">
   <div class="modal-header" style="justify-content:center;position:relative">
@@ -1222,6 +1254,11 @@ const MOUNT_TYPES = {
 let isFishing = false;
 let isGameInputLocked = false;
 
+function defaultCheckinObj(){ return { lastDate: '', streak: 0 }; }
+function defaultDailyObj(){ return { date: '', quests: [], allDoneClaimed: false }; }
+function defaultStatsObj(){ return { totalHarvest: 0, totalFish: 0, totalBattleWins: 0, totalCooks: 0, totalCatches: 0, totalGoldEarned: 0 }; }
+function defaultAchievementsObj(){ return { claimed: {} }; }
+
 const G={
   gold:500, diamond:20, map:'farm',
   mount:'walk',
@@ -1245,7 +1282,11 @@ const G={
   },
   pets:[{uid:'p0',name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',pot:'B',level:1,exp:0,expNext:60,hp:80,maxHp:80,atk:17}],
   activeIdx:0,
-  plots:Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false}))
+  plots:Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false})),
+  checkin: defaultCheckinObj(),
+  daily: defaultDailyObj(),
+  stats: defaultStatsObj(),
+  achievements: defaultAchievementsObj()
 };
 
 // Trạng thái Câu Cá
@@ -1881,6 +1922,7 @@ function handleCanvasPointerDown(clientX, clientY){
           spawnWorldVFX(clickedPlot.tx*TS+16, clickedPlot.ty*TS+16, `+${amt} ${CROPS[yi].icon} ${CROPS[yi].name}`, '#fde047');
           notify(`✅ Thu hoạch ${amt}x ${CROPS[yi].name}!`);
           clickedPlot.crop=null; clickedPlot.timer=0;
+          trackGameProgress('harvest', 1);
           updateHUD();
           saveGame(true);
           return;
@@ -3710,6 +3752,7 @@ function interact(){
     spawnWorldVFX(plot.tx*TS+16, plot.ty*TS+16, `+${amt} ${CROPS[yi].icon} ${CROPS[yi].name}`, '#fde047');
     notify(`✅ Thu hoạch ${amt}x ${CROPS[yi].name}!`);
     plot.crop=null; plot.timer=0;
+    trackGameProgress('harvest', 1);
     updateHUD();
     saveGame(true);
     return;
@@ -3762,6 +3805,7 @@ function endBattle(res){
     if(res==='win'){
       G.gold += 100;
       if(ap) { ap.hp = Math.max(1, battle.playerHP); gainExp(ap, 60); }
+      trackGameProgress('win', 1);
       updateHUD();
       notify(`🏆 CHIẾN THẮNG TUYỆT ĐỐI trước [${oppName}]! +100 Tiền Vàng & +60 EXP!`);
       saveGame(true);
@@ -3781,6 +3825,7 @@ function endBattle(res){
       ap.hp=battle.playerHP;
       gainExp(ap, 25);
     }
+    trackGameProgress('win', 1);
     updateHUD();
     notify('🏆 Thắng trận! +50 Tiền');
     saveGame(true);
@@ -3803,6 +3848,7 @@ function endBattle(res){
     });
     if(battle.wildRef) battle.wildRef.alive=false;
     if(ap) gainExp(ap, 40);
+    trackGameProgress('catch', 1);
     updateHUD();
     notify(`🎉 Thu phục thành công ${battle.enemy.name} [Tư chất ${pot}]!`);
     saveGame(true);
@@ -3962,6 +4008,7 @@ function gainExp(pet,amount){
     pet.atk=Math.round(pet.atk*rate);
     notify(`🎆 ${pet.name} lên Cấp ${pet.level}!`);
   }
+  updateDailyRedDot();
 }
 
 // FOOD / COOK / FEED
@@ -3978,6 +4025,7 @@ function cookFood(foodId){
     G.inv[k]-=v;
   }
   G.inv[foodId]=(G.inv[foodId]||0)+1;
+  trackGameProgress('cook', 1);
   notify(`🍳 Nấu xong ${f.name}!`);
   renderCook();
   renderBag();
@@ -4422,6 +4470,7 @@ async function syncPlayerToFirebaseCloud(username, password, saveObj, idToken){
 function saveGame(isAuto = false, options = {}){
   if(isGameInputLocked) return;
   try {
+    checkGoldEarnedDelta();
     const draft = getGameSaveDataObj();
     const curHash = computeSaveContentHash(draft);
     const contentChanged = (curHash !== lastLocalSavedHash);
@@ -5259,7 +5308,11 @@ function getGameSaveDataObj(){
     pets: G.pets,
     activeIdx: G.activeIdx,
     plots: G.plots,
-    player: { tx: P.tx, ty: P.ty, px: P.px, py: P.py }
+    player: { tx: P.tx, ty: P.ty, px: P.px, py: P.py },
+    checkin: G.checkin || defaultCheckinObj(),
+    daily: G.daily || defaultDailyObj(),
+    stats: G.stats || defaultStatsObj(),
+    achievements: G.achievements || defaultAchievementsObj()
   };
 }
 
@@ -5283,11 +5336,18 @@ function resetToDefaultGameState(){
   G.pets = [{uid:'p0',name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',pot:'B',level:1,exp:0,expNext:60,hp:80,maxHp:80,atk:17}];
   G.activeIdx = 0;
   G.plots = Array.from({length:25},(_,i)=>({tx:8+(i%5),ty:5+Math.floor(i/5),crop:null,timer:0,max:0,isDoubled:false}));
+  G.checkin = defaultCheckinObj();
+  G.daily = defaultDailyObj();
+  G.stats = defaultStatsObj();
+  G.achievements = defaultAchievementsObj();
   P.tx = 14; P.ty = 8; P.px = 14*TS; P.py = 8*TS;
   P.targetPx = null; P.targetPy = null; P.moving = false;
+  ensureDailyQuestsForToday();
+  _lastTrackedGold = Number(G.gold) || 0;
   const zEl = document.getElementById('hud-zone');
   if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
   updateHUD();
+  updateDailyRedDot();
 }
 
 function applyGameSaveDataObj(data){
@@ -5349,9 +5409,38 @@ function applyGameSaveDataObj(data){
     if(Number.isFinite(Number(data.player.px))) P.px = Number(data.player.px);
     if(Number.isFinite(Number(data.player.py))) P.py = Number(data.player.py);
   }
+  const rawCheckin = (data.checkin && typeof data.checkin === 'object' && !Array.isArray(data.checkin)) ? data.checkin : {};
+  G.checkin = {
+    lastDate: typeof rawCheckin.lastDate === 'string' ? rawCheckin.lastDate : '',
+    streak: Number.isFinite(Number(rawCheckin.streak)) && Number(rawCheckin.streak) >= 0 ? Math.floor(Number(rawCheckin.streak)) : 0
+  };
+  const rawDaily = (data.daily && typeof data.daily === 'object' && !Array.isArray(data.daily)) ? data.daily : {};
+  G.daily = {
+    date: typeof rawDaily.date === 'string' ? rawDaily.date : '',
+    quests: Array.isArray(rawDaily.quests) ? rawDaily.quests.map(q => q && typeof q === 'object' ? ({
+      id: String(q.id || ''),
+      progress: Number.isFinite(Number(q.progress)) && Number(q.progress) >= 0 ? Number(q.progress) : 0,
+      claimed: !!q.claimed
+    }) : null).filter(Boolean) : [],
+    allDoneClaimed: !!rawDaily.allDoneClaimed
+  };
+  const rawStats = (data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats)) ? data.stats : {};
+  const defStats = defaultStatsObj();
+  Object.keys(defStats).forEach(k => {
+    const v = Number(rawStats[k]);
+    defStats[k] = (Number.isFinite(v) && v >= 0) ? v : 0;
+  });
+  G.stats = defStats;
+  const rawAch = (data.achievements && typeof data.achievements === 'object' && !Array.isArray(data.achievements)) ? data.achievements : {};
+  const claimedMap = (rawAch.claimed && typeof rawAch.claimed === 'object' && !Array.isArray(rawAch.claimed)) ? { ...rawAch.claimed } : {};
+  G.achievements = { claimed: claimedMap };
+
+  ensureDailyQuestsForToday();
+  _lastTrackedGold = Number(G.gold) || 0;
   const zEl = document.getElementById('hud-zone');
   if(zEl && MAPS[G.map]) zEl.textContent = MAPS[G.map].name;
   updateHUD();
+  updateDailyRedDot();
 }
 
 // Xuất mã đồng bộ Base64 để copy sang thiết bị khác
@@ -6316,6 +6405,563 @@ function openLeaderboardModal(){
 }
 
 // ═══════════════════════════════════════════════════
+// HỆ THỐNG ĐIỂM DANH, NHIỆM VỤ NGÀY & THÀNH TỰU (100% LOCAL)
+// ═══════════════════════════════════════════════════
+let curDailyHubTab = 'checkin';
+let _lastTrackedGold = null;
+let hasAutoOpenedCheckinToday = false;
+
+const CHECKIN_REWARDS = [
+  { day: 1, type: 'gold',    amount: 100, icon: '🪙', label: '100 Vàng' },
+  { day: 2, type: 'gold',    amount: 150, icon: '🪙', label: '150 Vàng' },
+  { day: 3, type: 'gold',    amount: 200, icon: '🪙', label: '200 Vàng' },
+  { day: 4, type: 'gold',    amount: 300, icon: '🪙', label: '300 Vàng' },
+  { day: 5, type: 'gold',    amount: 400, icon: '🪙', label: '400 Vàng' },
+  { day: 6, type: 'gold',    amount: 500, icon: '🪙', label: '500 Vàng' },
+  { day: 7, type: 'diamond', amount: 10,  icon: '💎', label: '10 Kim Cương' }
+];
+
+const DAILY_QUEST_POOL = [
+  { id: 'harvest5', type: 'harvest', icon: '🌾', desc: 'Thu hoạch 5 cây',     target: 5,   reward: 100 },
+  { id: 'plant5',   type: 'plant',   icon: '🌱', desc: 'Trồng 5 cây',         target: 5,   reward: 80  },
+  { id: 'fish3',    type: 'fish',    icon: '🎣', desc: 'Câu được 3 con cá',   target: 3,   reward: 120 },
+  { id: 'win2',     type: 'win',     icon: '⚔️', desc: 'Thắng 2 trận đấu thú',target: 2,   reward: 150 },
+  { id: 'cook2',    type: 'cook',    icon: '🍳', desc: 'Nấu 2 món ăn',        target: 2,   reward: 100 },
+  { id: 'catch1',   type: 'catch',   icon: '🕸️', desc: 'Bắt 1 thú hoang',     target: 1,   reward: 150 },
+  { id: 'earn300',  type: 'gold',    icon: '🪙', desc: 'Kiếm 300 vàng',       target: 300, reward: 100 }
+];
+const DAILY_QUEST_MAP = DAILY_QUEST_POOL.reduce((acc, q) => { acc[q.id] = q; return acc; }, {});
+const DAILY_ALL_DONE_BONUS_GOLD = 200;
+
+const ACHIEVEMENTS_LIST = [
+  { id: 'harvest_10',  cat: '🌾 Thu hoạch', name: 'Nông Dân Chăm Chỉ',     stat: 'totalHarvest',    target: 10,     rewardType: 'gold',    reward: 100 },
+  { id: 'harvest_50',  cat: '🌾 Thu hoạch', name: 'Tay Gặt Miền Tây',      stat: 'totalHarvest',    target: 50,     rewardType: 'gold',    reward: 300 },
+  { id: 'harvest_200', cat: '🌾 Thu hoạch', name: 'Đại Điền Chủ',          stat: 'totalHarvest',    target: 200,    rewardType: 'gold',    reward: 1000 },
+  { id: 'fish_10',     cat: '🎣 Câu cá',    name: 'Cần Thủ Tập Sự',        stat: 'totalFish',       target: 10,     rewardType: 'gold',    reward: 100 },
+  { id: 'fish_50',     cat: '🎣 Câu cá',    name: 'Thợ Săn Sông Nước',     stat: 'totalFish',       target: 50,     rewardType: 'gold',    reward: 300 },
+  { id: 'fish_150',    cat: '🎣 Câu cá',    name: 'Thủy Quái Cần Thủ',     stat: 'totalFish',       target: 150,    rewardType: 'gold',    reward: 1000 },
+  { id: 'win_10',      cat: '⚔️ Thắng trận',name: 'Tân Binh Đấu Trường',   stat: 'totalBattleWins', target: 10,     rewardType: 'gold',    reward: 150 },
+  { id: 'win_50',      cat: '⚔️ Thắng trận',name: 'Cao Thủ Thuần Thú',     stat: 'totalBattleWins', target: 50,     rewardType: 'gold',    reward: 400 },
+  { id: 'win_150',     cat: '⚔️ Thắng trận',name: 'Bá Chủ Miền Tây',       stat: 'totalBattleWins', target: 150,    rewardType: 'gold',    reward: 1200 },
+  { id: 'catch_5',     cat: '🕸️ Bắt thú',   name: 'Người Quăng Nơm',       stat: 'totalCatches',    target: 5,      rewardType: 'gold',    reward: 150 },
+  { id: 'catch_20',    cat: '🕸️ Bắt thú',   name: 'Thợ Săn Linh Thú',      stat: 'totalCatches',    target: 20,     rewardType: 'gold',    reward: 400 },
+  { id: 'catch_60',    cat: '🕸️ Bắt thú',   name: 'Bậc Thầy Thu Phục',     stat: 'totalCatches',    target: 60,     rewardType: 'gold',    reward: 1200 },
+  { id: 'species_8',   cat: '🐾 Sưu tầm',   name: 'Bộ Sưu Tập 8 Loài',     derived: 'species',       target: 8,      rewardType: 'gold',    reward: 500 },
+  { id: 'species_16',  cat: '🐾 Sưu tầm',   name: 'Đủ Bộ 16 Loài Thú',     derived: 'species',       target: 16,     rewardType: 'diamond', reward: 5 },
+  { id: 'gold_10k',    cat: '🪙 Kiếm vàng', name: 'Tiểu Phú Hộ',           stat: 'totalGoldEarned', target: 10000,  rewardType: 'gold',    reward: 300 },
+  { id: 'gold_100k',   cat: '🪙 Kiếm vàng', name: 'Thương Gia Sông Tiền',  stat: 'totalGoldEarned', target: 100000, rewardType: 'gold',    reward: 1500 },
+  { id: 'gold_500k',   cat: '🪙 Kiếm vàng', name: 'Đại Phú Ông Nam Bộ',    stat: 'totalGoldEarned', target: 500000, rewardType: 'diamond', reward: 10 },
+  { id: 'cook_10',     cat: '🍳 Nấu ăn',    name: 'Phụ Bếp Bà Tư',         stat: 'totalCooks',      target: 10,     rewardType: 'gold',    reward: 150 },
+  { id: 'cook_50',     cat: '🍳 Nấu ăn',    name: 'Đầu Bếp Trứ Danh',      stat: 'totalCooks',      target: 50,     rewardType: 'gold',    reward: 500 },
+  { id: 'checkin_7',   cat: '📅 Điểm danh', name: 'Chuyên Cần 7 Ngày',     derived: 'checkinStreak', target: 7,      rewardType: 'diamond', reward: 5 },
+  { id: 'pet_lv10',    cat: '🔥 Thú mạnh',  name: 'Linh Thú Cấp 10',       derived: 'maxPetLevel',   target: 10,     rewardType: 'gold',    reward: 300 },
+  { id: 'pet_lv20',    cat: '🔥 Thú mạnh',  name: 'Thần Thú Cấp 20',       derived: 'maxPetLevel',   target: 20,     rewardType: 'diamond', reward: 5 }
+];
+
+function getLocalDateKey(d = new Date()){
+  return d.toDateString();
+}
+
+function parseLocalDayStart(str){
+  if(!str || typeof str !== 'string') return null;
+  const isoMatch = str.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(isoMatch){
+    return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+  }
+  const parsed = new Date(str);
+  if(Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+function getLocalDayDiff(fromStr, toDate = new Date()){
+  const fromDay = parseLocalDayStart(fromStr);
+  if(!fromDay) return null;
+  const toDay = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+  return Math.round((toDay.getTime() - fromDay.getTime()) / 86400000);
+}
+
+function ensureDailyContainers(){
+  if(!G.checkin || typeof G.checkin !== 'object' || Array.isArray(G.checkin)) G.checkin = defaultCheckinObj();
+  if(!G.daily || typeof G.daily !== 'object' || Array.isArray(G.daily)) G.daily = defaultDailyObj();
+  if(!G.stats || typeof G.stats !== 'object' || Array.isArray(G.stats)) G.stats = defaultStatsObj();
+  if(!G.achievements || typeof G.achievements !== 'object' || Array.isArray(G.achievements)) G.achievements = defaultAchievementsObj();
+  if(!G.achievements.claimed || typeof G.achievements.claimed !== 'object' || Array.isArray(G.achievements.claimed)) G.achievements.claimed = {};
+}
+
+function getCheckinState(nowDate = new Date()){
+  ensureDailyContainers();
+  const diff = getLocalDayDiff(G.checkin.lastDate, nowDate);
+  const rawStreak = Math.max(0, Math.floor(Number(G.checkin.streak) || 0));
+  if(diff === 0){
+    const effectiveStreak = Math.max(1, rawStreak);
+    const claimedCycleDay = ((effectiveStreak - 1) % 7) + 1;
+    return {
+      claimedToday: true,
+      diff,
+      effectiveStreak,
+      claimedCycleDay,
+      nextCycleDay: null,
+      claimedCountInCycle: claimedCycleDay
+    };
+  }
+  if(diff === 1 && rawStreak > 0){
+    const nextCycleDay = (rawStreak % 7) + 1;
+    return {
+      claimedToday: false,
+      diff,
+      effectiveStreak: rawStreak,
+      claimedCycleDay: null,
+      nextCycleDay,
+      claimedCountInCycle: nextCycleDay - 1
+    };
+  }
+  return {
+    claimedToday: false,
+    diff,
+    effectiveStreak: 0,
+    claimedCycleDay: null,
+    nextCycleDay: 1,
+    claimedCountInCycle: 0
+  };
+}
+
+function canClaimCheckinToday(){
+  return !getCheckinState().claimedToday;
+}
+
+function claimDailyCheckin(){
+  const state = getCheckinState();
+  if(state.claimedToday){
+    notify('📅 Hôm nay Út đã điểm danh rồi nghen!');
+    return false;
+  }
+  const nextStreak = (state.diff === 1 && state.effectiveStreak > 0) ? (state.effectiveStreak + 1) : 1;
+  G.checkin.streak = nextStreak;
+  G.checkin.lastDate = getLocalDateKey();
+
+  const cycleDay = ((nextStreak - 1) % 7) + 1;
+  const rw = CHECKIN_REWARDS[cycleDay - 1] || CHECKIN_REWARDS[0];
+  if(rw.type === 'diamond'){
+    G.diamond = (Number(G.diamond) || 0) + rw.amount;
+  } else {
+    G.gold = (Number(G.gold) || 0) + rw.amount;
+  }
+
+  updateHUD();
+  updateDailyRedDot();
+  renderDailyHubModal();
+  saveGame(true);
+  notify(`🎉 Điểm danh Ngày ${cycleDay} (Chuỗi ${nextStreak} ngày) nhận +${rw.label} ${rw.icon}!`);
+  return true;
+}
+
+function ensureDailyQuestsForToday(nowDate = new Date()){
+  ensureDailyContainers();
+  const todayKey = getLocalDateKey(nowDate);
+  const qs = G.daily.quests;
+  const validIds = Array.isArray(qs) && qs.length === 3 && qs.every(q => q && DAILY_QUEST_MAP[q.id]);
+  const uniqueIds = validIds ? new Set(qs.map(q => q.id)).size === 3 : false;
+
+  if(G.daily.date !== todayKey || !validIds || !uniqueIds){
+    const pool = DAILY_QUEST_POOL.slice();
+    for(let i = pool.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    G.daily = {
+      date: todayKey,
+      quests: pool.slice(0, 3).map(q => ({ id: q.id, progress: 0, claimed: false })),
+      allDoneClaimed: false
+    };
+  }
+}
+
+function areAllDailyQuestsDone(){
+  ensureDailyQuestsForToday();
+  return G.daily.quests.length === 3 && G.daily.quests.every(q => {
+    const def = DAILY_QUEST_MAP[q.id];
+    return def && (Number(q.progress) || 0) >= def.target;
+  });
+}
+
+function claimDailyQuest(idx){
+  ensureDailyQuestsForToday();
+  const q = G.daily.quests[idx];
+  const def = q && DAILY_QUEST_MAP[q.id];
+  if(!q || !def) return false;
+  if((Number(q.progress) || 0) < def.target || q.claimed) return false;
+
+  q.claimed = true;
+  G.gold = (Number(G.gold) || 0) + def.reward;
+  updateHUD();
+  updateDailyRedDot();
+  renderDailyHubModal();
+  saveGame(true);
+  notify(`✅ Hoàn thành nhiệm vụ "${def.desc}" nhận +${def.reward} Vàng 🪙!`);
+  return true;
+}
+
+function claimDailyAllDoneBonus(){
+  ensureDailyQuestsForToday();
+  if(!areAllDailyQuestsDone() || G.daily.allDoneClaimed) return false;
+  G.daily.allDoneClaimed = true;
+  G.gold = (Number(G.gold) || 0) + DAILY_ALL_DONE_BONUS_GOLD;
+  updateHUD();
+  updateDailyRedDot();
+  renderDailyHubModal();
+  saveGame(true);
+  notify(`🏆 Hoàn thành cả 3 nhiệm vụ ngày! Thưởng thêm +${DAILY_ALL_DONE_BONUS_GOLD} Vàng 🪙!`);
+  return true;
+}
+
+function getUniqueOwnedSpeciesCount(){
+  const pets = Array.isArray(G.pets) ? G.pets : [];
+  const names = new Set();
+  pets.forEach(p => { if(p && typeof p.name === 'string' && p.name.trim()) names.add(p.name.trim()); });
+  return names.size;
+}
+
+function getMaxOwnedPetLevel(){
+  const pets = Array.isArray(G.pets) ? G.pets : [];
+  let maxLv = 0;
+  pets.forEach(p => {
+    if(p){
+      const lv = Number(p.level || p.lv || 1);
+      if(Number.isFinite(lv) && lv > maxLv) maxLv = lv;
+    }
+  });
+  return maxLv;
+}
+
+function getEffectiveCheckinStreakForAch(){
+  ensureDailyContainers();
+  const diff = getLocalDayDiff(G.checkin.lastDate);
+  const raw = Math.max(0, Math.floor(Number(G.checkin.streak) || 0));
+  if(diff !== null && diff >= 2) return 0;
+  return raw;
+}
+
+function getAchievementProgress(ach){
+  ensureDailyContainers();
+  if(!ach) return 0;
+  if(ach.stat) return Math.max(0, Number(G.stats[ach.stat]) || 0);
+  if(ach.derived === 'species') return getUniqueOwnedSpeciesCount();
+  if(ach.derived === 'maxPetLevel') return getMaxOwnedPetLevel();
+  if(ach.derived === 'checkinStreak') return getEffectiveCheckinStreakForAch();
+  return 0;
+}
+
+function claimAchievement(achId){
+  ensureDailyContainers();
+  const ach = ACHIEVEMENTS_LIST.find(a => a.id === achId);
+  if(!ach) return false;
+  if(G.achievements.claimed[achId]) return false;
+  if(getAchievementProgress(ach) < ach.target) return false;
+
+  G.achievements.claimed[achId] = true;
+  if(ach.rewardType === 'diamond'){
+    G.diamond = (Number(G.diamond) || 0) + ach.reward;
+  } else {
+    G.gold = (Number(G.gold) || 0) + ach.reward;
+  }
+
+  updateHUD();
+  updateDailyRedDot();
+  renderDailyHubModal();
+  saveGame(true);
+  const label = ach.rewardType === 'diamond' ? `${ach.reward} Kim Cương 💎` : `${ach.reward.toLocaleString()} Vàng 🪙`;
+  notify(`🏅 Đạt thành tựu "${ach.name}" nhận +${label}!`);
+  return true;
+}
+
+const STAT_KEY_BY_ACTION_TYPE = {
+  harvest: 'totalHarvest',
+  fish: 'totalFish',
+  win: 'totalBattleWins',
+  cook: 'totalCooks',
+  catch: 'totalCatches',
+  gold: 'totalGoldEarned'
+};
+
+function trackGameProgress(type, amount = 1){
+  const add = Number(amount);
+  if(!Number.isFinite(add) || add <= 0) return;
+  ensureDailyQuestsForToday();
+
+  const statKey = STAT_KEY_BY_ACTION_TYPE[type];
+  if(statKey){
+    G.stats[statKey] = (Number(G.stats[statKey]) || 0) + add;
+  }
+
+  if(Array.isArray(G.daily.quests)){
+    G.daily.quests.forEach(q => {
+      const def = q && DAILY_QUEST_MAP[q.id];
+      if(!def || def.type !== type) return;
+      const cur = Number(q.progress) || 0;
+      if(cur < def.target){
+        q.progress = Math.min(def.target, cur + add);
+      }
+    });
+  }
+
+  updateDailyRedDot();
+}
+
+function checkGoldEarnedDelta(){
+  if(isGameInputLocked) return;
+  const cur = Number(G.gold) || 0;
+  if(_lastTrackedGold === null){
+    _lastTrackedGold = cur;
+    return;
+  }
+  if(cur > _lastTrackedGold){
+    const delta = cur - _lastTrackedGold;
+    _lastTrackedGold = cur;
+    trackGameProgress('gold', delta);
+  } else if(cur < _lastTrackedGold){
+    _lastTrackedGold = cur;
+  }
+}
+
+function hasUnclaimedCheckin(){
+  return canClaimCheckinToday();
+}
+
+function hasUnclaimedDailyQuests(){
+  ensureDailyQuestsForToday();
+  const anyQuestReady = G.daily.quests.some(q => {
+    const def = q && DAILY_QUEST_MAP[q.id];
+    return def && (Number(q.progress) || 0) >= def.target && !q.claimed;
+  });
+  return anyQuestReady || (areAllDailyQuestsDone() && !G.daily.allDoneClaimed);
+}
+
+function hasUnclaimedAchievements(){
+  ensureDailyContainers();
+  return ACHIEVEMENTS_LIST.some(ach => !G.achievements.claimed[ach.id] && getAchievementProgress(ach) >= ach.target);
+}
+
+function hasAnyUnclaimedDailyReward(){
+  return hasUnclaimedCheckin() || hasUnclaimedDailyQuests() || hasUnclaimedAchievements();
+}
+
+function updateDailyRedDot(){
+  const cDot = hasUnclaimedCheckin();
+  const qDot = hasUnclaimedDailyQuests();
+  const aDot = hasUnclaimedAchievements();
+  const anyDot = cDot || qDot || aDot;
+
+  const setDot = (id, show) => {
+    const el = document.getElementById(id);
+    if(el) el.style.display = show ? 'block' : 'none';
+  };
+  setDot('daily-red-dot', anyDot);
+  setDot('daily-tab-dot-checkin', cDot);
+  setDot('daily-tab-dot-quests', qDot);
+  setDot('daily-tab-dot-achievements', aDot);
+}
+
+function updateDailyHubTabStyles(){
+  ['checkin', 'quests', 'achievements'].forEach(t => {
+    const btn = document.getElementById('daily-tab-' + t);
+    if(!btn) return;
+    if(t === curDailyHubTab){
+      btn.style.background = '#eab308';
+      btn.style.color = '#0f172a';
+      btn.style.fontWeight = '800';
+    } else {
+      btn.style.background = 'rgba(255,255,255,0.08)';
+      btn.style.color = '#cbd5e1';
+      btn.style.fontWeight = '700';
+    }
+  });
+}
+
+function switchDailyHubTab(tab){
+  curDailyHubTab = tab || 'checkin';
+  updateDailyHubTabStyles();
+  renderDailyHubModal();
+}
+
+function openDailyHubModal(tab = 'checkin'){
+  ensureDailyQuestsForToday();
+  curDailyHubTab = tab || 'checkin';
+  openMenu('daily-hub');
+}
+
+function renderDailyHubModal(){
+  ensureDailyQuestsForToday();
+  updateDailyHubTabStyles();
+  updateDailyRedDot();
+  const cEl = document.getElementById('daily-hub-content');
+  if(!cEl) return;
+
+  if(curDailyHubTab === 'checkin'){
+    const st = getCheckinState();
+    const todayCycle = st.claimedToday ? st.claimedCycleDay : st.nextCycleDay;
+    let html = `
+      <div style="background:rgba(234,179,8,0.12);border:1px solid rgba(250,204,21,0.38);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#fde047">📅 Điểm Danh 7 Ngày</div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Chuỗi hiện tại: <b style="color:#4ade80">${st.effectiveStreak} ngày</b> · Hết ngày 7 quay lại ngày 1</div>
+        </div>
+        <div style="font-size:11px;font-weight:800;color:${st.claimedToday ? '#86efac' : '#facc15'}">
+          ${st.claimedToday ? '✅ Đã nhận hôm nay' : '🎁 Có thể nhận'}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+    `;
+
+    CHECKIN_REWARDS.forEach(rw => {
+      const isDone = st.claimedToday ? (rw.day <= st.claimedCountInCycle) : (rw.day <= st.claimedCountInCycle);
+      const isCurrent = !st.claimedToday && (rw.day === st.nextCycleDay);
+      const isDay7 = (rw.day === 7);
+      const borderCol = isCurrent ? '#facc15' : (isDone ? '#22c55e' : (isDay7 ? 'rgba(56,189,248,0.45)' : 'rgba(255,255,255,0.12)'));
+      const bg = isCurrent ? 'rgba(234,179,8,0.18)' : (isDone ? 'rgba(34,197,94,0.14)' : 'rgba(15,23,42,0.85)');
+      const spanStyle = isDay7 ? 'grid-column: span 2;' : '';
+      html += `
+        <div style="${spanStyle}background:${bg};border:1.5px solid ${borderCol};border-radius:12px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="font-size:10px;font-weight:800;color:${isCurrent ? '#fde047' : '#94a3b8'}">Ngày ${rw.day}</div>
+          <div style="font-size:22px">${rw.icon}</div>
+          <div style="font-size:11px;font-weight:800;color:${isDay7 ? '#7dd3fc' : '#fde047'}">${rw.label}</div>
+          <div style="font-size:10px;font-weight:800;color:${isDone ? '#4ade80' : (isCurrent ? '#fde047' : '#64748b')}">
+            ${isDone ? '✅ Đã nhận' : (isCurrent ? '👉 Hôm nay' : 'Chưa tới')}
+          </div>
+        </div>
+      `;
+    });
+
+    html += `</div>`;
+    if(st.claimedToday){
+      html += `<button class="btn" disabled style="width:100%;background:rgba(34,197,94,0.2);border:1px solid rgba(74,222,128,0.35);color:#86efac;font-weight:800;font-size:13px;padding:11px;border-radius:12px;cursor:default">✅ Hôm nay đã điểm danh (Ngày ${todayCycle}/7)</button>`;
+    } else {
+      const nextRw = CHECKIN_REWARDS[(st.nextCycleDay || 1) - 1] || CHECKIN_REWARDS[0];
+      html += `<button id="btn-claim-checkin" onclick="claimDailyCheckin()" class="btn" style="width:100%;background:linear-gradient(135deg,#eab308,#ca8a04);color:#0f172a;font-weight:900;font-size:13.5px;padding:11px;border-radius:12px;box-shadow:0 6px 18px rgba(234,179,8,0.4)">🎁 ĐIỂM DANH NGÀY ${st.nextCycleDay} (+${nextRw.label} ${nextRw.icon})</button>`;
+    }
+    cEl.innerHTML = html;
+    return;
+  }
+
+  if(curDailyHubTab === 'quests'){
+    const doneCount = G.daily.quests.filter(q => {
+      const d = q && DAILY_QUEST_MAP[q.id];
+      return d && (Number(q.progress) || 0) >= d.target;
+    }).length;
+    const allDone = areAllDailyQuestsDone();
+
+    let html = `
+      <div style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:12.5px;font-weight:800;color:#7dd3fc">📜 Nhiệm Vụ Ngày (${G.daily.date})</div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Hoàn thành cả 3 nhiệm vụ để nhận thêm <b>200 Vàng 🪙</b></div>
+        </div>
+        <div style="font-size:12px;font-weight:900;color:${allDone ? '#4ade80' : '#fde047'}">${doneCount}/3</div>
+      </div>
+    `;
+
+    G.daily.quests.forEach((q, idx) => {
+      const def = DAILY_QUEST_MAP[q.id];
+      if(!def) return;
+      const prog = Math.min(def.target, Number(q.progress) || 0);
+      const pct = Math.round((prog / def.target) * 100);
+      const isDone = prog >= def.target;
+      html += `
+        <div style="background:rgba(15,23,42,0.85);border:1px solid ${isDone && !q.claimed ? '#facc15' : 'rgba(255,255,255,0.1)'};border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px">
+          <div style="font-size:24px;width:40px;height:40px;border-radius:10px;background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center">${def.icon}</div>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <b style="font-size:12.5px;color:#f8fafc">${def.desc}</b>
+              <span style="font-size:11px;font-weight:800;color:#fde047">+${def.reward} 🪙</span>
+            </div>
+            <div style="height:6px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;margin:6px 0 4px">
+              <div style="width:${pct}%;height:100%;background:${isDone ? '#22c55e' : '#38bdf8'}"></div>
+            </div>
+            <div style="font-size:10.5px;color:#94a3b8">Tiến độ: <b style="color:${isDone ? '#4ade80' : '#e2e8f0'}">${prog}/${def.target}</b></div>
+          </div>
+          <div>
+            ${q.claimed
+              ? `<span style="font-size:11px;font-weight:800;color:#4ade80;background:rgba(34,197,94,0.15);padding:6px 10px;border-radius:8px;display:inline-block">✅ Đã nhận</span>`
+              : (isDone
+                ? `<button onclick="claimDailyQuest(${idx})" class="btn" style="background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:800;font-size:11.5px;padding:7px 12px;border-radius:8px">Nhận</button>`
+                : `<span style="font-size:11px;color:#64748b;background:rgba(255,255,255,0.06);padding:6px 10px;border-radius:8px;display:inline-block">Đang làm</span>`)}
+          </div>
+        </div>
+      `;
+    });
+
+    html += `
+      <div style="background:rgba(234,179,8,0.12);border:1px solid ${allDone && !G.daily.allDoneClaimed ? '#facc15' : 'rgba(250,204,21,0.3)'};border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div style="font-size:12.5px;font-weight:800;color:#fde047">🎁 Thưởng Hoàn Thành Cả 3 Nhiệm Vụ</div>
+          <div style="font-size:11px;color:#cbd5e1">Phần thưởng cộng thêm: <b style="color:#fde047">+${DAILY_ALL_DONE_BONUS_GOLD} Vàng 🪙</b></div>
+        </div>
+        <div>
+          ${G.daily.allDoneClaimed
+            ? `<span style="font-size:11px;font-weight:800;color:#4ade80;background:rgba(34,197,94,0.15);padding:7px 11px;border-radius:8px;display:inline-block">✅ Đã nhận</span>`
+            : (allDone
+              ? `<button id="btn-claim-daily-all" onclick="claimDailyAllDoneBonus()" class="btn" style="background:linear-gradient(135deg,#eab308,#ca8a04);color:#0f172a;font-weight:900;font-size:11.5px;padding:8px 13px;border-radius:8px">Nhận +200 🪙</button>`
+              : `<button disabled class="btn" style="background:rgba(255,255,255,0.08);color:#64748b;font-weight:700;font-size:11px;padding:7px 11px;border-radius:8px;cursor:default">${doneCount}/3</button>`)}
+        </div>
+      </div>
+    `;
+    cEl.innerHTML = html;
+    return;
+  }
+
+  // Tab Thành tựu
+  const totalAch = ACHIEVEMENTS_LIST.length;
+  const claimedCount = ACHIEVEMENTS_LIST.filter(a => !!G.achievements.claimed[a.id]).length;
+  let html = `
+    <div style="background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);border-radius:12px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:12.5px;font-weight:800;color:#e9d5ff">🏅 Thành Tựu Tích Lũy</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Hoàn thành các cột mốc để nhận Vàng &amp; Kim Cương</div>
+      </div>
+      <div style="font-size:12px;font-weight:900;color:#fde047">${claimedCount}/${totalAch}</div>
+    </div>
+  `;
+
+  ACHIEVEMENTS_LIST.forEach(ach => {
+    const cur = getAchievementProgress(ach);
+    const dispCur = Math.min(cur, ach.target);
+    const isClaimed = !!G.achievements.claimed[ach.id];
+    const isReady = !isClaimed && cur >= ach.target;
+    const rewardLabel = ach.rewardType === 'diamond' ? `+${ach.reward} 💎` : `+${ach.reward.toLocaleString()} 🪙`;
+    html += `
+      <div style="background:rgba(15,23,42,0.85);border:1px solid ${isReady ? '#facc15' : 'rgba(255,255,255,0.1)'};border-radius:12px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:10px;color:#94a3b8;font-weight:700">${ach.cat}</div>
+          <div style="font-size:12.5px;font-weight:800;color:#f8fafc">${ach.name}</div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">
+            Tiến độ: <b style="color:${cur >= ach.target ? '#4ade80' : '#38bdf8'}">${dispCur.toLocaleString()}/${ach.target.toLocaleString()}</b>
+            · Thưởng: <b style="color:${ach.rewardType === 'diamond' ? '#7dd3fc' : '#fde047'}">${rewardLabel}</b>
+          </div>
+        </div>
+        <div>
+          ${isClaimed
+            ? `<span style="font-size:11px;font-weight:800;color:#4ade80;background:rgba(34,197,94,0.15);padding:6px 10px;border-radius:8px;display:inline-block">✅ Đã xong</span>`
+            : (isReady
+              ? `<button onclick="claimAchievement('${ach.id}')" class="btn" style="background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:800;font-size:11.5px;padding:7px 12px;border-radius:8px">Nhận</button>`
+              : `<span style="font-size:11px;color:#64748b;background:rgba(255,255,255,0.06);padding:6px 10px;border-radius:8px;display:inline-block">Chưa đạt</span>`)}
+        </div>
+      </div>
+    `;
+  });
+
+  cEl.innerHTML = html;
+}
+
+function maybeAutoOpenDailyCheckin(){
+  if(hasAutoOpenedCheckinToday || isGameInputLocked || battle.active || isFishing) return;
+  const ov = document.getElementById('overlay');
+  if(ov && ov.style.display === 'block') return;
+  if(canClaimCheckinToday()){
+    hasAutoOpenedCheckinToday = true;
+    openDailyHubModal('checkin');
+  }
+}
+
+// ═══════════════════════════════════════════════════
 // HỆ THỐNG TƯƠNG TÁC, PK PET & GIAO DỊCH TÀI NGUYÊN
 // ═══════════════════════════════════════════════════
 function openPlayerInteractModal(op){
@@ -7012,6 +7658,7 @@ function openMenu(id){
   else if(id==='fishing') renderFishingModal();
   else if(id==='account') renderAccountModal();
   else if(id==='leaderboard') renderLeaderboardContent();
+  else if(id==='daily-hub') renderDailyHubModal();
   else if(id==='trade') renderTradeUI();
 }
 function closeAllMenus(keepTrade = false){
@@ -7027,7 +7674,7 @@ function closeAllMenus(keepTrade = false){
     activeTradeSessionId = null;
   }
   document.getElementById('overlay').style.display='none';
-  ['bag','cook','pets','shop','guide','seed-select','pet-inspect','mounts','fishing','giftcode','app-menu','account','leaderboard','player-interact','trade','pvp-invite','pk-prep'].forEach(id=>{
+  ['bag','cook','pets','shop','guide','seed-select','pet-inspect','mounts','fishing','giftcode','app-menu','account','leaderboard','daily-hub','player-interact','trade','pvp-invite','pk-prep'].forEach(id=>{
     const el=document.getElementById('modal-'+id);
     if(el) el.style.display='none';
   });
@@ -7153,11 +7800,14 @@ function plantSelectedSeed(seedKey){
   currentPlantingPlot.max = CROPS[seedKey].time;
   spawnWorldVFX(currentPlantingPlot.tx*TS+16, currentPlantingPlot.ty*TS+16, `🌱 Gieo ${CROPS[seedKey].name}`, '#4ade80');
   notify(`🌱 Gieo thành công ${CROPS[seedKey].name}!`);
+  trackGameProgress('plant', 1);
   closeAllMenus();
   saveGame(true);
 }
 function updateHUD(){
+  checkGoldEarnedDelta();
   document.getElementById('hud-gold').textContent=G.gold;
+  updateDailyRedDot();
   const dEl = document.getElementById('hud-diamond');
   if(dEl) dEl.textContent = G.diamond ?? 0;
   const pcEl = document.getElementById('hud-petcount');
@@ -8119,6 +8769,7 @@ function handleFishingInteraction(){
       }
       // (b) Gán pendingFish
       G.pendingFish = { fishId, kg, isNewRecord };
+      trackGameProgress('fish', 1);
       // (c) Cập nhật G.savedAt, lưu 1 lần
       G.savedAt = Date.now();
       saveGame(true);
@@ -8467,6 +9118,7 @@ const POT_HOURLY_HEAL_RATES = {
 };
 
 setInterval(()=>{
+  checkGoldEarnedDelta();
   // Kiểm tra hồi máu thụ động mỗi 1 tiếng (3600000 ms)
   const now = Date.now();
   if(!G.lastHourlyHeal) G.lastHourlyHeal = now;
@@ -8607,11 +9259,15 @@ function render(){
 function loop(now){ update(now||0); render(); requestAnimationFrame(loop); }
 
 applyFeatureFlagsUI();
+ensureDailyQuestsForToday();
+_lastTrackedGold = Number(G.gold) || 0;
 updateHUD();
+updateDailyRedDot();
 renderAccountModal();
 const hasSave = loadGame();
 if(hasSave){
   notify('💾 Đã tải dữ liệu game đã lưu!');
+  setTimeout(maybeAutoOpenDailyCheckin, 650);
 } else {
   setTimeout(()=> openMenu('guide'), 500);
 }

@@ -56,6 +56,13 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 * **Click-to-move**: Click chuột trên map để nhân vật tự dò đường tới vị trí mong muốn.
 * **Tương tác**: Phím `E` / `Space` hoặc bước vào ô cổng dịch chuyển.
 
+### 📋 7. Điểm Danh, Nhiệm Vụ Ngày & Thành Tựu (Offline)
+* **Nút `📋 Hằng ngày` trên HUD**: Mở bảng gồm 3 tab **Điểm danh | Nhiệm vụ | Thành tựu**, kèm chấm đỏ thông báo khi có phần thưởng chưa nhận.
+* **Điểm danh hằng ngày**: Chuỗi 7 ngày liên tiếp (ngày 1–6 thưởng từ 100 đến 500 vàng, ngày 7 thưởng **10 kim cương**), hết ngày 7 quay lại ngày 1; bỏ lỡ 1 ngày sẽ reset chuỗi về ngày 1.
+* **Nhiệm vụ ngày**: Mỗi ngày rút ngẫu nhiên 3 nhiệm vụ không trùng từ 7 loại hoạt động (trồng cây, thu hoạch, câu cá, thắng trận, nấu ăn, bắt thú, kiếm vàng); hoàn thành cả 3 nhận thêm **200 vàng**.
+* **Thành tựu**: 22 cột mốc tích lũy và sưu tập (thu hoạch, câu cá, thắng trận, bắt thú, nấu ăn, kiếm vàng, sưu tầm 8/16 loài, thú đạt Lv.10/Lv.20, chuỗi điểm danh 7 ngày).
+* Cả 3 hệ thống chạy hoàn toàn cục bộ theo ngày giờ trên thiết bị, không phát sinh request mạng riêng và tự động lưu cùng tiến trình save hiện có.
+
 ---
 
 ## 🚀 Hướng Dẫn Đăng Lên GitHub Pages (Miễn Phí)
