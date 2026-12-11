@@ -375,11 +375,14 @@
 <!-- TOP HUD CHUẨN GAME APP MOBILE -->
 <div id="hud-top-bar" style="position:absolute;top:10px;left:12px;right:12px;z-index:30;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px">
 
-  <!-- GÓC TRÁI TRÊN: KHUNG AVATAR NHÂN VẬT / THÚ BẢO + TIỀN TỆ -->
+  <!-- GÓC TRÁI TRÊN: TÊN NGƯỜI CHƠI + THÚ BẢO XUẤT TRẬN + TIỀN TỆ -->
   <div id="hud-top-left" style="display:flex;flex-direction:column;gap:6px;pointer-events:auto;align-items:flex-start">
-    <!-- Thẻ Trạng Thái Thú Bảo & Bản Đồ (Gộp gọn chuẩn RPG App) -->
-    <div style="display:flex;align-items:center;gap:8px;background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(9,13,22,0.96));backdrop-filter:blur(12px);padding:5px 11px 5px 6px;border-radius:18px;border:1.5px solid rgba(56,189,248,0.38);box-shadow:0 6px 20px rgba(0,0,0,0.55)">
-      <div id="hud-active-pet" onclick="inspectPetData(G.pets[G.activeIdx], false, `<button class='btn' style='background:linear-gradient(135deg, #7c3aed, #4c1d95);color:#fff;padding:7px 14px;border-radius:10px;font-size:11.5px;font-weight:700' onclick='openMenu(\&quot;pets\&quot;)'>🐾 Đổi Thú</button>`)" class="btn" style="display:flex;align-items:center;gap:7px" title="Bấm xem chi tiết Linh Thú"></div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <div id="hud-player-name" onclick="openMenu('account')" class="btn" style="background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.92));border:1.5px solid rgba(250,204,21,0.45);padding:4px 10px;border-radius:14px;font-size:11px;font-weight:900;color:#fde047;display:flex;align-items:center;gap:5px;box-shadow:0 4px 14px rgba(0,0,0,0.45);white-space:nowrap" title="Tên nhân vật của bạn">🧑‍🌾 Út Miền Tây</div>
+      <!-- Thẻ Trạng Thái Thú Bảo Xuất Trận (Tách biệt tên nhân vật) -->
+      <div style="display:flex;align-items:center;gap:8px;background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(9,13,22,0.96));backdrop-filter:blur(12px);padding:5px 11px 5px 6px;border-radius:18px;border:1.5px solid rgba(56,189,248,0.38);box-shadow:0 6px 20px rgba(0,0,0,0.55)">
+        <div id="hud-active-pet" onclick="inspectPetData(G.pets[G.activeIdx], false, `<button class='btn' style='background:linear-gradient(135deg, #7c3aed, #4c1d95);color:#fff;padding:7px 14px;border-radius:10px;font-size:11.5px;font-weight:700' onclick='openMenu(\&quot;pets\&quot;)'>🐾 Đổi Thú</button>`)" class="btn" style="display:flex;align-items:center;gap:7px" title="Thú Bảo đang xuất trận"></div>
+      </div>
     </div>
 
     <!-- Thanh Tiền Vàng + Kim Cương + Tên Map Hiện Tại -->
@@ -422,7 +425,7 @@
       <div class="app-icon-box" style="background:linear-gradient(135deg,#06b6d4,#0369a1);border-color:#7dd3fc">🗺️</div>
       <span class="app-icon-label">Bản Đồ</span>
     </button>
-    <button onclick="openMenu('cook')" class="app-icon-btn desktop-only-app" title="Bếp Nấu Bà Tư">
+    <button onclick="openMenu('cook')" class="app-icon-btn desktop-only-app" title="Bếp Trong Nhà">
       <div class="app-icon-box" style="background:linear-gradient(135deg,#f97316,#c2410c)">🍳</div>
       <span class="app-icon-label">Bếp Nấu</span>
     </button>
@@ -513,8 +516,8 @@
       <span id="btn-fish-mobile-label" style="font-size:8.5px;font-weight:900;color:#fde047;background:rgba(15,23,42,0.92);padding:1px 5px;border-radius:5px;white-space:nowrap;margin-top:2px">CÂU CÁ</span>
     </button>
 
-    <!-- Nút Vệ Tinh 3 (Trên Phải): Bếp Bà Tư / Cho Thú Ăn -->
-    <button id="btn-quick-cook" onclick="openMenu('cook')" class="skill-sat-btn" style="position:absolute;top:2px;right:14px;border-color:rgba(251,146,60,0.55)" title="Mở Bếp Bà Tư & Cho Thú Ăn">
+    <!-- Nút Vệ Tinh 3 (Trên Phải): Bếp Trong Nhà / Cho Thú Ăn -->
+    <button id="btn-quick-cook" onclick="openMenu('cook')" class="skill-sat-btn" style="position:absolute;top:2px;right:14px;border-color:rgba(251,146,60,0.55)" title="Mở Bếp Trong Nhà & Nấu Ăn">
       <span class="skill-sat-icon">🍳</span>
       <span class="skill-sat-label" style="color:#fdba74;border-color:rgba(251,146,60,0.45)">Bếp Nấu</span>
     </button>
@@ -566,8 +569,8 @@
       </div>
       <div onclick="openMenu('cook')" class="app-grid-card">
         <div class="app-grid-icon" style="background:linear-gradient(135deg,#f97316,#c2410c)">🍳</div>
-        <b style="font-size:12.5px;color:#f8fafc">Bếp Bà Tư</b>
-        <span style="font-size:10px;color:#94a3b8">Nấu ăn hồi HP</span>
+        <b style="font-size:12.5px;color:#f8fafc">Bếp Trong Nhà</b>
+        <span style="font-size:10px;color:#94a3b8">Nấu ăn & Thuốc</span>
       </div>
       <div onclick="openMenu('fishing')" class="app-grid-card">
         <div class="app-grid-icon" style="background:linear-gradient(135deg,#0ea5e9,#0369a1)">🎣</div>
@@ -728,7 +731,7 @@
 
 <div id="modal-cook" class="glass modal-box" style="width:510px;max-width:95vw">
   <div class="modal-header">
-    <h3 style="color:#fb923c"><i class="fa-solid fa-fire-burner"></i> Bếp Nấu Miền Tây</h3>
+    <h3 style="color:#fb923c"><i class="fa-solid fa-fire-burner"></i> Bếp Trong Nhà</h3>
     <button onclick="closeAllMenus()">×</button>
   </div>
   <div id="cook-list" class="scrollbar modal-content" style="max-height:74vh"></div>
@@ -818,22 +821,14 @@
   <div id="worldmap-content" class="scrollbar modal-content" style="max-height:76vh"></div>
 </div>
 
-<!-- MODAL CHỢ MIỀN TÂY (7 GIAN HÀNG - CHỈ MỞ KHI ĐỨNG TẠI MAP CHỢ) -->
+<!-- MODAL CHỢ MIỀN TÂY (MỞ KHI LẠI GẦN NGƯỜI BÁN TẠI GIAN HÀNG) -->
 <div id="modal-market" class="glass modal-box" style="width:540px;max-width:95vw">
   <div class="modal-header">
-    <h3 style="color:#34d399">🏪 Chợ Miền Tây</h3>
+    <h3 id="market-modal-title" style="color:#34d399">🏪 Chợ Miền Tây</h3>
     <button onclick="closeAllMenus()">×</button>
   </div>
-  <div id="market-stall-tabs" style="display:flex;gap:5px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)">
-    <button id="mkt-tab-seeds" onclick="switchMarketStall('seeds')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">🌾 Hạt Giống</button>
-    <button id="mkt-tab-fert" onclick="switchMarketStall('fert')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">🌱 Phân & Chậu</button>
-    <button id="mkt-tab-fishing" onclick="switchMarketStall('fishing')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">🎣 Đồ Câu</button>
-    <button id="mkt-tab-livestock" onclick="switchMarketStall('livestock')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">🐄 Gia Súc & Xe</button>
-    <button id="mkt-tab-sell" onclick="switchMarketStall('sell')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">💰 Thu Mua</button>
-    <button id="mkt-tab-orders" onclick="switchMarketStall('orders')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">📜 Đơn Hàng</button>
-    <button id="mkt-tab-phuong" onclick="switchMarketStall('phuong')" class="btn" style="padding:6px 9px;border-radius:8px;font-size:11px;font-weight:800">🎩 Phú Ông</button>
-  </div>
-  <div id="market-stall-body" class="scrollbar modal-content" style="max-height:65vh"></div>
+  <div id="market-stall-tabs" style="display:none"></div>
+  <div id="market-stall-body" class="scrollbar modal-content" style="max-height:70vh"></div>
 </div>
 
 <!-- MODAL GIFTCODE -->
@@ -863,12 +858,12 @@
   </div>
   <div class="scrollbar modal-content" style="font-size:12px;line-height:1.6;color:#cbd5e1;gap:10px">
     <div style="background:rgba(255,255,255,.05);padding:10px;border-radius:10px">
-      <b style="color:#fde047;font-size:13px">🌾 1. Trồng Chọt & Bếp Nấu Miền Tây</b>
-      <p style="margin:4px 0 0">Qua **Tiệm Hạt Giống** mua hạt Lúa, Bắp, Chuối, Sen về gieo tại Nông Trại. Thu hoạch bán lấy **Tiền** hoặc qua **Bếp Bà Tư** nấu ăn hồi máu cho pet!</p>
+      <b style="color:#fde047;font-size:13px">🌾 1. Trồng Chọt & Bếp Trong Nhà</b>
+      <p style="margin:4px 0 0">Ra **Chợ Miền Tây** mua hạt giống 30 loại cây về gieo tại Nông Trại. Thu hoạch bán tại chợ hoặc bấm vào **Nhà của bạn** để mở Bếp nấu ăn!</p>
     </div>
     <div style="background:rgba(255,255,255,.05);padding:10px;border-radius:10px">
       <b style="color:#a78bfa;font-size:13px">🐾 2. Đi Bắt Thú & Thám Hiểm 8 Vùng Đất</b>
-      <p style="margin:4px 0 0">Bước vào **Cổng Dịch Chuyển** để sang Đồng Ruộng, Hồ Sen, Rừng Mù... Đụng trực tiếp vào **Pet Hoang Dã** trên map để vào giao đấu!</p>
+      <p style="margin:4px 0 0">Bước vào **Cổng Dịch Chuyển** để sang Ruộng Bỏ Hoang, Hồ Sen, Rừng Sương Mù... Đụng trực tiếp vào **Pet Hoang Dã** trên map để vào giao đấu!</p>
     </div>
     <div style="background:rgba(255,255,255,.05);padding:10px;border-radius:10px">
       <b style="color:#f87171;font-size:13px">⚔️ 3. Giao Đấu Theo Lượt (Turn-Based RPG)</b>
@@ -1326,8 +1321,8 @@ const CROP_DEFS = {
   ngo_ri:     { id:'ngo_ri',     name:'Ngò Rí',     group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🌿', icon:getItemIcon('ngo_ri') },
   hung_que:   { id:'hung_que',   name:'Húng Quế',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🌿', icon:getItemIcon('hung_que') },
   dua_leo:    { id:'dua_leo',    name:'Dưa Leo',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🥒', icon:getItemIcon('dua_leo') },
-  dua_hau:    { id:'dua_hau',    name:'Dưa Hấu',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:8000,  amt:1, time:5400, treeEmoji:'🍉', icon:getItemIcon('dua_hau') },
-  dua_gang:   { id:'dua_gang',   name:'Dưa Gang',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:8000,  amt:1, time:5400, treeEmoji:'🍈', icon:getItemIcon('dua_gang') },
+  dua_hau:    { id:'dua_hau',    name:'Dưa Hấu',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🍉', icon:getItemIcon('dua_hau') },
+  dua_gang:   { id:'dua_gang',   name:'Dưa Gang',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🍈', icon:getItemIcon('dua_gang') },
   chuoi:      { id:'chuoi',      name:'Chuối',      group:'veg',  groupName:'Rau màu',    isPack:false, packPrice:0,     seedPrice:5000,  sell:5000,  amt:4, time:14400, flowerTime:9000, flowerSell:5000, isBanana:true, yieldId:'chuoi_buong', treeEmoji:'🌴', icon:getItemIcon('chuoi'), note:'2,5h thu Bắp chuối (5.000) + 4h thu Buồng chuối 4 phần (20.000)' },
 
   // 2.3 Cây ăn trái (7) - thu 3 lần rồi tàn
@@ -1609,14 +1604,25 @@ const WILD_TEMPLATES={
 const WORLD_RING_ORDER = ['fields', 'meadow', 'mist_forest', 'market', 'sea', 'lake', 'mines', 'mountain'];
 
 const MARKET_STALLS = [
-  { id:'seeds',     name:'Gian Hạt Giống', icon:'🌾', tx:4,  ty:4,  col:'#16a34a', desc:'Gói hạt giống, cây con, giống kiểng' },
-  { id:'fert',      name:'Gian Phân Bón',  icon:'🌱', tx:10, ty:4,  col:'#059669', desc:'Phân Ure, Phân Chuồng, Chậu Kiểng' },
-  { id:'fishing',   name:'Gian Đồ Câu',    icon:'🎣', tx:16, ty:4,  col:'#0284c7', desc:'Cần, dây, lưỡi, phao, chì, mồi & nơm' },
-  { id:'livestock', name:'Gian Gia Súc',   icon:'🐄', tx:22, ty:4,  col:'#d97706', desc:'Gà, vịt, heo, bò giống & thú cưỡi' },
-  { id:'sell',      name:'Gian Thu Mua',   icon:'💰', tx:6,  ty:11, col:'#ca8a04', desc:'Bán nông sản, cá, món ăn, kiểng, thuốc' },
-  { id:'orders',    name:'Gian Đơn Hàng',  icon:'📜', tx:14, ty:11, col:'#9333ea', desc:'Xem & giao đơn đặt hàng giá ×1,5' },
-  { id:'phuong',    name:'Phú Ông',        icon:'🎩', tx:22, ty:11, col:'#b91c1c', desc:'Mua đất trồng, bếp 2, thuê/mua người ở' }
+  { id:'seeds',     name:'Gian Hạt Giống', icon:'🌾', tx:5,  ty:6,  col:'#16a34a', npcName:'Cô Ba Hạt Giống',   npcShort:'Cô Ba',  shirtCol:'#15803d', hatCol:'#fef08a', greeting:'Cô Ba chào Út nha! Hạt giống tươi rói mới nhập sáng nay, lựa nhóm nào đây?', desc:'30 giống cây trồng theo 4 nhóm' },
+  { id:'fert',      name:'Gian Phân Bón',  icon:'🌱', tx:11, ty:6,  col:'#059669', npcName:'Chú Tư Phân Bón',   npcShort:'Chú Tư', shirtCol:'#065f46', hatCol:'#fde047', greeting:'Chú Tư đây! Bón Ure vừa thôi nghen con, đất chai thì lấy Phân Chuồng cải tạo lại!', desc:'Phân Ure, Phân Chuồng, Chậu Kiểng' },
+  { id:'fishing',   name:'Gian Đồ Câu',    icon:'🎣', tx:17, ty:6,  col:'#0284c7', npcName:'Ông Năm Cần Thủ',   npcShort:'Ông Năm',shirtCol:'#0369a1', hatCol:'#eab308', greeting:'Ông Năm chào Út! Sắm đủ bộ cần dây lưỡi phao chì cho bén, ra ao giật cá lốc đã tay!', desc:'Cần, dây, lưỡi, phao, chì, mồi & nơm' },
+  { id:'livestock', name:'Gian Gia Súc',   icon:'🐄', tx:23, ty:6,  col:'#d97706', npcName:'Anh Sáu Chuồng Trại',npcShort:'Anh Sáu',shirtCol:'#b45309', hatCol:'#facc15', greeting:'Anh Sáu chào Út! Gà vịt heo bò giống khỏe re, có cả thú cưỡi với xe cộ nữa nè!', desc:'Gà, vịt, heo, bò giống & thú cưỡi' },
+  { id:'sell',      name:'Gian Thu Mua',   icon:'💰', tx:7,  ty:12, col:'#ca8a04', npcName:'Bà Bảy Lái Buôn',   npcShort:'Bà Bảy', shirtCol:'#92400e', hatCol:'#fef08a', greeting:'Bà Bảy thu mua hết nông sản, cá tươi, món ngon giá chuẩn chợ nghen Út!', desc:'Bán nông sản, cá, món ăn, kiểng, thuốc' },
+  { id:'orders',    name:'Gian Đơn Hàng',  icon:'📜', tx:15, ty:12, col:'#9333ea', npcName:'Cô Tám Chợ Nổi',    npcShort:'Cô Tám', shirtCol:'#6b21a8', hatCol:'#fde047', greeting:'Cô Tám gom đơn cả xóm đây! Giao đúng hàng trả hẳn giá ×1,5 luôn nghen!', desc:'Xem & giao đơn đặt hàng giá ×1,5' },
+  { id:'phuong',    name:'Phú Ông',        icon:'🎩', tx:23, ty:12, col:'#b91c1c', npcName:'Phú Ông',           npcShort:'Phú Ông',shirtCol:'#7f1d1d', hatCol:'#1e293b', greeting:'Hừm, Út tới tìm Phú Ông mua thêm đất, mở bếp thứ hai hay thuê người phụ bếp đây?', desc:'Mua đất trồng, bếp 2, thuê/mua người ở' }
 ];
+
+function getMarketNpcPos(st){
+  return { x: (st.tx + 0.5) * TS, y: (st.ty + 1.55) * TS };
+}
+function isNearMarketStall(stallId){
+  if(G.map !== 'market') return false;
+  const st = MARKET_STALLS.find(s => s.id === stallId);
+  if(!st) return false;
+  const pos = getMarketNpcPos(st);
+  return Math.hypot((P.px + TS/2) - pos.x, (P.py + TS/2) - pos.y) <= TS * 2.8;
+}
 
 const MAPS={
   farm: {
@@ -1625,7 +1631,7 @@ const MAPS={
     portals:[
       {tx:14,ty:1, to:'fields',      label:'🌾 Ruộng Bỏ Hoang'},
       {tx:23,ty:1, to:'meadow',      label:'🌿 Đồng Cỏ'},
-      {tx:28,ty:4, to:'mist_forest', label:'🌫️ Rừng Mù'},
+      {tx:28,ty:4, to:'mist_forest', label:'🌫️ Rừng Sương Mù'},
       {tx:28,ty:11,to:'market',      label:'🏪 Chợ Miền Tây'},
       {tx:23,ty:15,to:'sea',         label:'🌊 Biển Khơi'},
       {tx:14,ty:15,to:'lake',        label:'🪷 Hồ Sen'},
@@ -1880,7 +1886,7 @@ const G={
   inv:{
     pack_rau_muong:0, pack_lua:0,
     seed_rau_muong:0, seed_lua:0,
-    rare_net:0, nom_thuong:1, exp_pill:2, pot_stone:1
+    trun:5, rare_net:0, nom_thuong:1, exp_pill:2, pot_stone:1
   },
   pets:[{uid:'p0',name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',pot:'B',level:1,exp:0,expNext:60,hp:80,maxHp:80,atk:17}],
   activeIdx:0,
@@ -2040,7 +2046,7 @@ function isPlayerNearWater(){
   const m = G.map;
   // Hồ Sen và Biển Khơi toàn bộ là nước
   if(m === 'lake' || m === 'sea') return { ok: true, spotX: P.px + (P.dir==='right'?35:(P.dir==='left'?-35:0)), spotY: P.py + (P.dir==='down'?35:(P.dir==='up'?-35:20)) };
-  // Nông Trại: Ao Cá Bà Tư nằm chính xác tại tx=2..5, ty=11..13 (tâm ao: cx=128, cy=394, bán kính rx=58, ry=34)
+  // Nông Trại: Ao Cá nằm chính xác tại tx=2..5, ty=11..13 (tâm ao: cx=128, cy=394, bán kính rx=58, ry=34)
   // Người chơi phải đứng sát mép bờ hoặc ngay trên cầu khỉ ven bờ ao để câu cá
   if(m === 'farm'){
     const pondCenterX = 128, pondCenterY = 394;
@@ -2159,10 +2165,10 @@ function updateCamera(){
   const padTop = isPortrait ? 88 : 36;
   const padBot = isPortrait ? 136 : 48;
 
-  const minCamX = -padX;
-  const maxCamX = Math.max(minCamX, CW - visW + padX);
-  const minCamY = -padTop;
-  const maxCamY = Math.max(minCamY, CH - visH + padBot);
+  const minCamX = visW >= CW ? (CW - visW) / 2 : -padX;
+  const maxCamX = visW >= CW ? (CW - visW) / 2 : Math.max(-padX, CW - visW + padX);
+  const minCamY = visH >= CH ? (CH - visH) / 2 : -padTop;
+  const maxCamY = visH >= CH ? (CH - visH) / 2 : Math.max(-padTop, CH - visH + padBot);
 
   const clampedX = Math.max(minCamX, Math.min(maxCamX, targetX));
   const clampedY = Math.max(minCamY, Math.min(maxCamY, targetY));
@@ -2592,17 +2598,16 @@ function handleCanvasPointerDown(clientX, clientY){
 
   const ttx=Math.floor(mx/TS), tty=Math.floor(my/TS);
   if(ttx>0&&ttx<COLS-1&&tty>0&&tty<ROWS-1){
-    // Trên Nông Trại trung tâm (đã gộp Nhà, Bếp, Ruộng 5x5, Ao, Chuồng, Sân Thú)
+    // Trên Nông Trại trung tâm (đã gộp Nhà, Bếp trong nhà, Ruộng 5x5, Ao, Chuồng, Sân Thú)
     if(G.map === 'farm'){
-      // 1. Bếp Nấu (tx: 6..8, ty: 2..4) & Bà Tư
-      if((ttx >= 6 && ttx <= 8 && tty >= 2 && tty <= 4) || ((ttx === 4 || ttx === 5) && (tty === 4 || tty === 5))){
+      // 1. Nhà của người chơi (tx: 2..5, ty: 2..4) -> bấm vào nhà mở Bếp trong nhà
+      if(ttx >= 2 && ttx <= 5 && tty >= 2 && tty <= 4){
         openMenu('cook');
         return;
       }
       // 2. Khu Chuồng Chăn Nuôi (tx: 19..25, ty: 4..11)
       if(ttx >= 19 && ttx <= 25 && tty >= 4 && tty <= 11){
         if(typeof openLivestockModal === 'function'){ openLivestockModal(); return; }
-        notify('🐄 Khu Chuồng Trại Chăn Nuôi đang được xây dựng ở Bước 3!');
         return;
       }
       // 3. Ô đất trồng trọt 5x5 (tx: 10..14, ty: 5..9)
@@ -2613,11 +2618,23 @@ function handleCanvasPointerDown(clientX, clientY){
       }
     }
 
-    // Trong Chợ Miền Tây -> bấm trúng gian hàng nào mở đúng gian đó
+    // Trong Chợ Miền Tây -> bấm người bán / gian hàng: nếu đứng gần thì mở, xa thì đi bộ lại gần người bán
     if(G.map === 'market'){
-      const clickedStall = MARKET_STALLS.find(s => Math.abs(ttx - s.tx) <= 1 && Math.abs(tty - s.ty) <= 1);
+      const clickedStall = MARKET_STALLS.find(s => {
+        const npcPos = getMarketNpcPos(s);
+        const hitNpc = Math.hypot(mx - npcPos.x, my - npcPos.y) < 28;
+        const hitBox = ttx >= s.tx - 1 && ttx <= s.tx + 2 && tty >= s.ty - 1 && tty <= s.ty + 2;
+        return hitNpc || hitBox;
+      });
       if(clickedStall){
-        openMarketStall(clickedStall.id);
+        if(isNearMarketStall(clickedStall.id)){
+          openMarketStall(clickedStall.id);
+        } else {
+          const npcPos = getMarketNpcPos(clickedStall);
+          P.targetPx = Math.round(npcPos.x - TS/2);
+          P.targetPy = Math.round(npcPos.y - TS/2 + 8);
+          P.marker = { px: P.targetPx, py: P.targetPy, alpha: 1 };
+        }
         return;
       }
     }
@@ -2684,8 +2701,9 @@ function drawTiles(){
 
     // Họa tiết mặt đất theo từng vùng (Biome Ground Details - HD Smooth Shading)
     if(m==='farm'){
-      // Đường đất nối chữ thập ra 4 cổng & quanh khu đất trồng 5x5 (bo góc mềm + sỏi nhỏ)
-      if((ty===8 && tx>=2 && tx<=27) || (tx===14 && ty>=2 && ty<=14) || (tx>=7 && tx<=13 && ty>=4 && ty<=10)){
+      // Đường đất nối chữ thập ra cổng & vòng dưới khu chuồng trại (không đè lên ô chuồng gia súc)
+      const onPath = (ty===8 && tx>=2 && tx<=18) || (tx===14 && ty>=2 && ty<=14) || (tx>=7 && tx<=13 && ty>=4 && ty<=10) || (tx===18 && ty>=8 && ty<=12) || (ty===12 && tx>=18 && tx<=27) || (tx===27 && ty===11);
+      if(onPath){
         ctx.fillStyle = n<0.5 ? '#926239' : '#855832';
         rr(ctx,px+1,py+1,TS-2,TS-2,4); ctx.fill();
         ctx.fillStyle='rgba(255,255,255,.07)'; rr(ctx,px+4,py+4,TS-8,TS-8,3); ctx.fill();
@@ -2795,7 +2813,7 @@ function drawCoconutTree(tx, ty, t, scale=1){
 function drawBiomeProps(t){
   const m=G.map;
   if(m==='farm'){
-    // 1. Nhà Tranh Bà Tư (Góc trên trái: tx=2..5, ty=2..4)
+    // 1. Nhà Của Người Chơi (bếp đưa vô trong nhà: tx=2..5, ty=2..4)
     const hx=2*TS, hy=2*TS;
     ctx.fillStyle='rgba(0,0,0,.35)'; rr(ctx,hx+4,hy+12,TS*4-4,TS*2.6,8); ctx.fill();
     // Vách gỗ
@@ -2817,7 +2835,7 @@ function drawBiomeProps(t){
     ctx.beginPath(); ctx.moveTo(hx-4,hy+36); ctx.lineTo(hx+TS*2,hy+2); ctx.lineTo(hx+TS*4+4,hy+36); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#ca8a04';
     ctx.beginPath(); ctx.moveTo(hx+2,hy+33); ctx.lineTo(hx+TS*2,hy+6); ctx.lineTo(hx+TS*4-2,hy+33); ctx.closePath(); ctx.fill();
-    // Khói bếp Bà Tư bay lên
+    // Khói bếp từ mái nhà bay lên
     for(let i=0;i<3;i++){
       const sy = hy + 6 - ((t*18 + i*14) % 36);
       const sx = hx + TS*3 + Math.sin(t*2+i)*6;
@@ -2825,21 +2843,14 @@ function drawBiomeProps(t){
       ctx.fillStyle=`rgba(226,232,240,${sa})`;
       ctx.beginPath(); ctx.arc(sx,sy,5+i*2,0,Math.PI*2); ctx.fill();
     }
-    // Bảng tên Bếp Bà Tư
-    ctx.fillStyle='#451a03'; rr(ctx,hx+30,hy+22,68,14,4); ctx.fill();
+    // Bảng tên Nhà Của Bạn (bếp nằm trong nhà)
+    ctx.fillStyle='#451a03'; rr(ctx,hx+20,hy+22,88,14,4); ctx.fill();
     ctx.fillStyle='#fde047'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('🏡 NHÀ BÀ TƯ',hx+64,hy+32);
-
-    // NPC Bà Tư đứng hiền từ trước hiên nhà (tx=4, ty=4.8)
-    const bnx=hx+62, bny=hy+86+Math.sin(t*2.5)*1.2;
-    ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(bnx,hx+98,8,3.5,0,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#78350f'; rr(ctx,bnx-7,bny,14,12,3); ctx.fill(); // Áo bà ba nâu
-    ctx.fillStyle='#fed7aa'; ctx.beginPath(); ctx.arc(bnx,bny-5,6,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#cbd5e1'; ctx.beginPath(); ctx.arc(bnx,bny-9,4,0,Math.PI*2); ctx.fill(); // Tóc bạc búi
-    if(Math.hypot(P.px-bnx, P.py-bny)<TS*3.2){
-      ctx.fillStyle='rgba(15,23,42,.9)'; rr(ctx,bnx-68,bny-32,136,16,6); ctx.fill();
-      ctx.fillStyle='#fde047'; ctx.font='bold 9px sans-serif'; ctx.textAlign='center';
-      ctx.fillText('💬 Bà Tư: "Ghé bếp nấu ăn nghen Út!"',bnx,bny-21);
+    ctx.fillText('🏡 NHÀ CỦA BẠN',hx+64,hy+32);
+    if(Math.hypot(P.px-(hx+64), P.py-(hy+70))<TS*3.4){
+      ctx.fillStyle='rgba(15,23,42,.92)'; rr(ctx,hx+6,hy+86,120,16,6); ctx.fill();
+      ctx.fillStyle='#fdba74'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🍳 Bấm nhà để vào Bếp',hx+66,hy+97);
     }
 
     // 2. Ao Cá & Cầu Khỉ (Góc dưới trái: tx=2..6, ty=11..14)
@@ -2887,22 +2898,13 @@ function drawBiomeProps(t){
     ctx.strokeStyle='#ca8a04'; ctx.lineWidth=2;
     ctx.beginPath(); ctx.moveTo(px+12, py+30); ctx.quadraticCurveTo(px+64, py+26, px+116, py+30); ctx.stroke();
 
-    // 3. Khu Vườn Ruộng 5x5 (tx=10..14, ty=5..9) + Bếp Nấu (tx=6..8, ty=2..4)
+    // 3. Khu Vườn Ruộng 5x5 (tx=10..14, ty=5..9)
     ctx.strokeStyle='#ca8a04'; ctx.lineWidth=2;
     ctx.strokeRect(9.7*TS, 4.7*TS, 5.6*TS, 5.6*TS);
     ctx.fillStyle='rgba(15,23,42,0.85)'; rr(ctx, 10*TS, 4.0*TS, 152, 16, 5); ctx.fill();
     ctx.strokeStyle='#4ade80'; ctx.lineWidth=1; rr(ctx, 10*TS, 4.0*TS, 152, 16, 5); ctx.stroke();
     ctx.fillStyle='#86efac'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
     ctx.fillText(`🌾 Vườn Ruộng (${G.unlockedPlots||4}/25 ô)`, 10*TS + 76, 4.0*TS + 11);
-
-    // Chòi Bếp Nấu (tx=6..8, ty=2..4)
-    const kx = 6.3*TS, ky = 2.4*TS;
-    ctx.fillStyle='#78350f'; rr(ctx, kx, ky, 68, 52, 8); ctx.fill();
-    ctx.strokeStyle='#fb923c'; ctx.lineWidth=1.5; rr(ctx, kx, ky, 68, 52, 8); ctx.stroke();
-    ctx.fillStyle='#ea580c'; ctx.beginPath(); ctx.arc(kx+34, ky+30, 10, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(kx+34, ky+30, 5, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle='#fde047'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('🍲 BẾP NẤU', kx+34, ky+13);
 
     // Khu Chuồng Gia Súc (tx=19..25, ty=4..11) — 4 chuồng riêng: Gà, Vịt, Heo, Bò
     const penRects = [
@@ -2916,16 +2918,18 @@ function drawBiomeProps(t){
       const pen = (G.livestock && G.livestock.pens) ? G.livestock.pens[pr.key] : null;
       const built = !!(pen && pen.built);
       const dmg = pen ? (pen.levelDmg || 0) : 0;
-      ctx.fillStyle = built ? (dmg>=2?'rgba(153,27,27,0.45)':(dmg===1?'rgba(180,83,9,0.4)':'rgba(120,53,15,0.42)')) : 'rgba(15,23,42,0.35)';
+      ctx.fillStyle = built ? (dmg>=2?'rgba(153,27,27,0.45)':(dmg===1?'rgba(180,83,9,0.4)':'rgba(120,53,15,0.42)')) : 'rgba(15,23,42,0.48)';
       rr(ctx, pr.x, pr.y, pr.w, pr.h, 8); ctx.fill();
-      ctx.strokeStyle = built ? (dmg>=2?'#ef4444':(dmg===1?'#f59e0b':'#d97706')) : 'rgba(148,163,184,0.4)';
+      ctx.strokeStyle = built ? (dmg>=2?'#ef4444':(dmg===1?'#f59e0b':'#d97706')) : 'rgba(148,163,184,0.45)';
       ctx.lineWidth = built ? 2 : 1;
       rr(ctx, pr.x, pr.y, pr.w, pr.h, 8); ctx.stroke();
       ctx.font = '18px serif'; ctx.textAlign = 'center';
-      ctx.fillText(def.icon, pr.x + pr.w/2, pr.y + pr.h/2 + 2);
-      ctx.fillStyle = '#fde047'; ctx.font = 'bold 8px sans-serif';
+      ctx.fillText(def.icon, pr.x + pr.w/2, pr.y + pr.h/2);
       const cnt = (pen && Array.isArray(pen.animals)) ? pen.animals.length : 0;
-      ctx.fillText(built ? `${cnt}/${def.cap}` : 'Chưa xây', pr.x + pr.w/2, pr.y + pr.h - 6);
+      const lbl = built ? `${cnt}/${def.cap}` : 'Chưa xây';
+      ctx.fillStyle = 'rgba(15,23,42,0.85)'; rr(ctx, pr.x + pr.w/2 - 26, pr.y + pr.h - 17, 52, 13, 4); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 8px sans-serif';
+      ctx.fillText(lbl, pr.x + pr.w/2, pr.y + pr.h - 7.5);
       if(built && ((pen.storedEggs||0) > 0 || (pen.storedMilkBoxes||0) > 0)){
         ctx.font = '10px serif';
         ctx.fillText((pen.storedEggs||0)>0?'🥚':'🥛', pr.x + pr.w - 10, pr.y + 12);
@@ -2947,21 +2951,45 @@ function drawBiomeProps(t){
     drawCoconutTree(6.5*TS, 13.8*TS, t, 0.95);
     drawCoconutTree(17.5*TS, 4.3*TS, t, 0.95);
   } else if(m==='market'){
-    // Sân gạch Chợ Miền Tây & 7 Gian Hàng
-    ctx.fillStyle='rgba(254,240,138,0.12)'; rr(ctx, 2.5*TS, 2.5*TS, 25*TS, 11.5*TS, 14); ctx.fill();
-    ctx.strokeStyle='rgba(250,204,21,0.35)'; ctx.lineWidth=2; rr(ctx, 2.5*TS, 2.5*TS, 25*TS, 11.5*TS, 14); ctx.stroke();
+    // Sân gạch Chợ Miền Tây & 7 Gian Hàng (đặt thấp tránh thanh HUD trên)
+    ctx.fillStyle='rgba(254,240,138,0.12)'; rr(ctx, 2.5*TS, 4.1*TS, 25*TS, 10.6*TS, 14); ctx.fill();
+    ctx.strokeStyle='rgba(250,204,21,0.35)'; ctx.lineWidth=2; rr(ctx, 2.5*TS, 4.1*TS, 25*TS, 10.6*TS, 14); ctx.stroke();
     // Lối đi chính ở giữa
-    ctx.fillStyle='rgba(15,23,42,0.22)'; rr(ctx, 2.5*TS, 7*TS, 25*TS, 2.2*TS, 6); ctx.fill();
-    // 7 Gian Hàng
-    MARKET_STALLS.forEach(st => {
-      const sx = (st.tx - 1)*TS, sy = (st.ty - 1)*TS, sw = 3*TS, sh = 2.6*TS;
+    ctx.fillStyle='rgba(15,23,42,0.24)'; rr(ctx, 2.5*TS, 8.6*TS, 25*TS, 1.8*TS, 6); ctx.fill();
+    // 7 Gian Hàng + 7 NPC Người Bán
+    MARKET_STALLS.forEach((st, sIdx) => {
+      const sx = (st.tx - 1)*TS, sy = (st.ty - 1)*TS, sw = 3.2*TS, sh = 2.1*TS;
       ctx.fillStyle='rgba(0,0,0,0.28)'; rr(ctx, sx+2, sy+4, sw, sh, 8); ctx.fill();
-      ctx.fillStyle='rgba(30,41,59,0.88)'; rr(ctx, sx, sy, sw, sh, 8); ctx.fill();
-      ctx.fillStyle=st.col; rr(ctx, sx, sy, sw, 18, 6); ctx.fill();
+      ctx.fillStyle='rgba(30,41,59,0.9)'; rr(ctx, sx, sy, sw, sh, 8); ctx.fill();
+      ctx.fillStyle=st.col; rr(ctx, sx, sy, sw, 17, 6); ctx.fill();
       ctx.strokeStyle='#fef08a'; ctx.lineWidth=1.2; rr(ctx, sx, sy, sw, sh, 8); ctx.stroke();
-      ctx.font='22px serif'; ctx.textAlign='center'; ctx.fillText(st.icon, sx+sw/2, sy+48);
-      ctx.fillStyle='rgba(15,23,42,0.92)'; rr(ctx, sx-6, sy-16, sw+12, 15, 5); ctx.fill();
-      ctx.fillStyle='#fde047'; ctx.font='bold 8.5px sans-serif'; ctx.fillText(st.name, sx+sw/2, sy-5.5);
+      ctx.font='20px serif'; ctx.textAlign='center'; ctx.fillText(st.icon, sx+sw/2, sy+42);
+      // Bảng tên gian hàng đặt gọn trên mái sạp (không bị HUD che)
+      ctx.fillStyle='rgba(15,23,42,0.94)'; rr(ctx, sx-6, sy-17, sw+12, 15, 5); ctx.fill();
+      ctx.fillStyle='#fde047'; ctx.font='bold 8.5px sans-serif'; ctx.fillText(st.name, sx+sw/2, sy-6.5);
+
+      // Vẽ NPC người bán đứng trước sạp
+      const npcPos = getMarketNpcPos(st);
+      const bob = Math.sin(t*2.6 + sIdx)*1.1;
+      const nx = npcPos.x, ny = npcPos.y + bob;
+      ctx.fillStyle='rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(nx, npcPos.y + 11, 8, 3.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle=st.shirtCol || '#78350f'; rr(ctx, nx-7, ny-2, 14, 12, 3); ctx.fill();
+      ctx.fillStyle='#fed7aa'; ctx.beginPath(); ctx.arc(nx, ny-7, 5.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle=st.hatCol || '#fde047';
+      if(st.id === 'phuong'){
+        ctx.fillRect(nx-6, ny-15, 12, 4); ctx.fillRect(nx-4, ny-19, 8, 4);
+      } else {
+        ctx.beginPath(); ctx.moveTo(nx, ny-17); ctx.lineTo(nx-10, ny-10); ctx.lineTo(nx+10, ny-10); ctx.closePath(); ctx.fill();
+      }
+      ctx.font='bold 8px sans-serif';
+      const nw = ctx.measureText(st.npcShort).width + 10;
+      ctx.fillStyle='rgba(15,23,42,0.88)'; rr(ctx, nx-nw/2, ny+12, nw, 12, 4); ctx.fill();
+      ctx.fillStyle='#bbf7d0'; ctx.fillText(st.npcShort, nx, ny+20.5);
+      if(isNearMarketStall(st.id)){
+        ctx.fillStyle='rgba(20,83,45,0.95)'; rr(ctx, nx-36, ny-34, 72, 14, 5); ctx.fill();
+        ctx.fillStyle='#fde047'; ctx.font='bold 8px sans-serif';
+        ctx.fillText('💬 Bấm nói chuyện', nx, ny-24.5);
+      }
     });
   } else if(m==='fields'){
     // Bù Nhìn Rơm đội Nón Lá giữa đồng lúa (tx=15, ty=7)
@@ -3680,12 +3708,28 @@ function drawPortals(){
       const px = cx + Math.sin(t*4+i*3)*8;
       ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(px,py,1.5,0,Math.PI*2); ctx.fill();
     }
-    // Biển tên cổng nổi khối
+    // Biển tên cổng nổi khối (kẹp trong khung nhìn & 0..CW, cổng trên cùng né thanh HUD trên)
     ctx.font='bold 9px sans-serif';
     const tw=ctx.measureText(pt.label).width+14;
-    ctx.fillStyle='rgba(15,23,42,.9)'; rr(ctx,cx-tw/2,cy-32,tw,16,6); ctx.fill();
-    ctx.strokeStyle='rgba(165,180,252,.55)'; ctx.lineWidth=1; rr(ctx,cx-tw/2,cy-32,tw,16,6); ctx.stroke();
-    ctx.fillStyle='#fef08a'; ctx.textAlign='center'; ctx.fillText(pt.label,cx,cy-21);
+    const effZoom = cam.zoom || 1;
+    const visW = VIEW_W / effZoom;
+    const visH = VIEW_H / effZoom;
+    const isPortrait = VIEW_H > VIEW_W;
+    const topSafeY = cam.y + (isPortrait ? 92 : 56) / effZoom;
+    let minX = 8, maxX = CW - tw - 8;
+    if(cx >= cam.x - 16 && cx <= cam.x + visW + 16){
+      const vMinX = Math.max(8, cam.x + 8);
+      const vMaxX = Math.min(CW - tw - 8, cam.x + visW - tw - 8);
+      if(vMinX <= vMaxX){ minX = vMinX; maxX = vMaxX; }
+    }
+    const pillX = Math.max(minX, Math.min(maxX, cx - tw/2));
+    let pillY = pt.ty <= 2 ? Math.min(CH - 22, cy + 20) : Math.max(8, cy - 32);
+    if(pt.ty <= 2 && cy >= cam.y - 24 && cy <= cam.y + visH){
+      pillY = Math.min(CH - 22, Math.max(pillY, topSafeY));
+    }
+    ctx.fillStyle='rgba(15,23,42,.9)'; rr(ctx,pillX,pillY,tw,16,6); ctx.fill();
+    ctx.strokeStyle='rgba(165,180,252,.55)'; ctx.lineWidth=1; rr(ctx,pillX,pillY,tw,16,6); ctx.stroke();
+    ctx.fillStyle='#fef08a'; ctx.textAlign='center'; ctx.fillText(pt.label,pillX+tw/2,pillY+11);
   });
 }
 
@@ -4439,10 +4483,10 @@ function getNearbyContext(){
     return { type:'portal', target:bestPt, icon:'🚪', label:'QUA CỔNG', badge:bestPt.label, bg:'linear-gradient(135deg,#7c3aed,#4c1d95)', border:'#c4b5fd', pulse:true };
   }
 
-  // 2. Trong Nông Trại Trung Tâm: Bếp Lò, Chuồng Trại & Ô đất 5x5
+  // 2. Trong Nông Trại Trung Tâm: Nhà (Bếp trong nhà), Chuồng Trại & Ô đất 5x5
   if(G.map === 'farm'){
-    if((P.tx >= 6 && P.tx <= 8 && P.ty >= 2 && P.ty <= 4) || (P.tx >= 3 && P.tx <= 6 && P.ty >= 4 && P.ty <= 6)){
-      return { type:'cook', icon:'🍳', label:'BẾP NẤU', badge:'🍲 Bếp Nấu Ăn', bg:'linear-gradient(135deg,#ea580c,#9a3412)', border:'#fdba74', pulse:true };
+    if(P.tx >= 2 && P.tx <= 6 && P.ty >= 2 && P.ty <= 5){
+      return { type:'cook', icon:'🍳', label:'VÀO BẾP', badge:'🏡 Nhà Của Bạn · Bếp Trong Nhà', bg:'linear-gradient(135deg,#ea580c,#9a3412)', border:'#fdba74', pulse:true };
     }
     if(P.tx >= 19 && P.tx <= 25 && P.ty >= 4 && P.ty <= 11){
       return { type:'livestock', icon:'🐄', label:'CHUỒNG TRẠI', badge:'🐄 Chuồng Trại Chăn Nuôi', bg:'linear-gradient(135deg,#d97706,#92400e)', border:'#fcd34d', pulse:true };
@@ -4477,15 +4521,16 @@ function getNearbyContext(){
     }
   }
 
-  // 3. Trong Chợ Miền Tây: Gần gian hàng nào mở gian đó
+  // 3. Trong Chợ Miền Tây: Gần người bán của gian hàng nào mới mở gian đó
   if(G.map === 'market'){
     let bestStall = null, bestStallD = Infinity;
     MARKET_STALLS.forEach(st => {
-      const d = Math.hypot((st.tx*TS + TS/2) - pcx, (st.ty*TS + TS/2) - pcy);
-      if(d <= TS * 2.2 && d < bestStallD){ bestStall = st; bestStallD = d; }
+      const npcPos = getMarketNpcPos(st);
+      const d = Math.hypot(npcPos.x - pcx, npcPos.y - pcy);
+      if(d <= TS * 2.8 && d < bestStallD){ bestStall = st; bestStallD = d; }
     });
     if(bestStall){
-      return { type:'market_stall', target:bestStall, icon:bestStall.icon, label:'MỞ GIAN', badge:bestStall.name, bg:'linear-gradient(135deg,#15803d,#14532d)', border:'#86efac', pulse:true };
+      return { type:'market_stall', target:bestStall, icon:bestStall.icon, label:'NÓI CHUYỆN', badge:`💬 ${bestStall.npcShort} (${bestStall.name})`, bg:'linear-gradient(135deg,#15803d,#14532d)', border:'#86efac', pulse:true };
     }
   }
 
@@ -5343,7 +5388,7 @@ function isHelperActive(nowMs = Date.now()){
   return !!G.kitchen.helperPermanent || (G.kitchen.helperUntil || 0) > nowMs;
 }
 function isPlayerNearKitchen(){
-  return G.map === 'farm' && Math.hypot(P.tx - 7, P.ty - 3) <= 5.5;
+  return G.map === 'farm' && Math.hypot(P.tx - 4, P.ty - 4) <= 5.5;
 }
 function checkRecipeIngredients(recipeId){
   const r = RECIPES[recipeId];
@@ -5561,13 +5606,14 @@ function getOrderBaseItemValue(itemId){
 function buildDailyOrderEntry(seedKey, idx, kind){
   const h = (salt) => hashStringToUnitFloat(seedKey + '::' + idx + '::' + salt);
   const cust = ORDER_CUSTOMERS[Math.floor(h('c') * ORDER_CUSTOMERS.length)];
-  const dishIds = Object.keys(RECIPES).filter(k => !RECIPES[k].isMedicine);
-  const cropIds = ['lua','bap','khoai_lang','khoai_mi','xa_lach','rau_muong','rau_nhut','ngo_gai','ngo_ri','hung_que','dua_leo','dua_hau','dua_gang','du_du','dua','quyt_cai_be','xoai','mit'];
+  // Đơn thường không yêu cầu Bò xào bắp (155k) / Cá lốc nướng trui (60k); giữ 2 món đó + Bánh chuối hấp cho đơn đặc biệt Phú Ông
+  const regularDishIds = Object.keys(RECIPES).filter(k => !RECIPES[k].isMedicine && !HARD_SPECIAL_ORDER_ITEMS.includes(k));
+  const regularCropIds = ['rau_muong','xa_lach','rau_nhut','ngo_gai','ngo_ri','hung_que','dua_leo','dua_hau','dua_gang','lua','bap','lua_mi','khoai_mi','du_du','dua'];
   const fishIds = Object.keys(FISH_DATA);
 
   if(kind === 'special'){
     const specId = HARD_SPECIAL_ORDER_ITEMS[Math.floor(h('sp') * HARD_SPECIAL_ORDER_ITEMS.length)];
-    const qty = 2;
+    const qty = specId === 'bo_xao_bap' ? 1 : 2;
     const baseTotal = getOrderBaseItemValue(specId) * qty;
     return {
       id: `ord_${idx}`, kind: 'special', customer: 'Phú Ông (Đơn Đặc Biệt)',
@@ -5580,11 +5626,13 @@ function buildDailyOrderEntry(seedKey, idx, kind){
   const catRoll = h('cat');
   let itemId = 'lua', qty = 5;
   if(catRoll < 0.30){
-    itemId = dishIds[Math.floor(h('d') * dishIds.length)];
-    qty = 2 + Math.floor(h('q') * 2); // 2-3 phần
+    itemId = regularDishIds[Math.floor(h('d') * regularDishIds.length)];
+    const baseP = getOrderBaseItemValue(itemId);
+    qty = baseP >= 40000 ? 2 : (2 + Math.floor(h('q') * 2)); // 2-3 phần
   } else if(catRoll < 0.60){
-    itemId = cropIds[Math.floor(h('cr') * cropIds.length)];
-    qty = 5 + Math.floor(h('q') * 6); // 5-10
+    itemId = regularCropIds[Math.floor(h('cr') * regularCropIds.length)];
+    const baseP = getOrderBaseItemValue(itemId);
+    qty = baseP > 6000 ? (5 + Math.floor(h('q') * 2)) : (5 + Math.floor(h('q') * 6)); // 5-10 cây
   } else if(catRoll < 0.82){
     itemId = fishIds[Math.floor(h('f') * fishIds.length)];
     qty = 2 + Math.floor(h('q') * 2); // 2-3 con
@@ -5603,7 +5651,8 @@ function buildDailyOrderEntry(seedKey, idx, kind){
 
 function ensureDailyOrders(nowDate = new Date()){
   const todayKey = getLocalDateKey(nowDate);
-  if(G.orders && G.orders.date === todayKey && Array.isArray(G.orders.list) && G.orders.list.length > 0){
+  const hasInflatedLegacy = G.orders && Array.isArray(G.orders.list) && G.orders.list.some(o => (o.rewardGold || 0) > 240000);
+  if(G.orders && G.orders.date === todayKey && Array.isArray(G.orders.list) && G.orders.list.length > 0 && !hasInflatedLegacy){
     return G.orders;
   }
   const list = [];
@@ -6393,12 +6442,13 @@ function loadGame(){
 
 function resetSaveGame(){
   if(confirm('⚠️ Bạn có chắc muốn XÓA DỮ LIỆU trên máy này và chơi lại từ đầu không?')){
+    isGameInputLocked = true;
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem(CURRENT_USER_KEY);
     localStorage.removeItem(CURRENT_PASS_KEY);
     localStorage.removeItem(CURRENT_TOKEN_KEY);
     notify('🧹 Đã xóa dữ liệu máy, đang khởi động lại...');
-    setTimeout(() => location.reload(), 1000);
+    setTimeout(() => location.reload(), 250);
   }
 }
 
@@ -7023,7 +7073,7 @@ function resetToDefaultGameState(){
   G.inv = {
     pack_rau_muong:0, pack_lua:0,
     seed_rau_muong:0, seed_lua:0,
-    rare_net:0, nom_thuong:1, exp_pill:2, pot_stone:1
+    trun:5, rare_net:0, nom_thuong:1, exp_pill:2, pot_stone:1
   };
   G.pets = [{uid:'p0',name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',pot:'B',level:1,exp:0,expNext:60,hp:80,maxHp:80,atk:17}];
   G.activeIdx = 0;
@@ -8317,7 +8367,7 @@ const ACHIEVEMENTS_LIST = [
   { id: 'gold_10k',    cat: '🪙 Kiếm vàng', name: 'Tiểu Phú Hộ',           stat: 'totalGoldEarned', target: 10000,  rewardType: 'gold',    reward: 5000 },
   { id: 'gold_100k',   cat: '🪙 Kiếm vàng', name: 'Thương Gia Sông Tiền',  stat: 'totalGoldEarned', target: 100000, rewardType: 'gold',    reward: 50000 },
   { id: 'gold_500k',   cat: '🪙 Kiếm vàng', name: 'Đại Phú Ông Nam Bộ',    stat: 'totalGoldEarned', target: 500000, rewardType: 'diamond', reward: 5 },
-  { id: 'cook_10',     cat: '🍳 Nấu ăn',    name: 'Phụ Bếp Bà Tư',         stat: 'totalCooks',      target: 10,     rewardType: 'gold',    reward: 5000 },
+  { id: 'cook_10',     cat: '🍳 Nấu ăn',    name: 'Đầu Bếp Miền Tây',      stat: 'totalCooks',      target: 10,     rewardType: 'gold',    reward: 5000 },
   { id: 'cook_50',     cat: '🍳 Nấu ăn',    name: 'Đầu Bếp Trứ Danh',      stat: 'totalCooks',      target: 50,     rewardType: 'gold',    reward: 15000 },
   { id: 'checkin_7',   cat: '📅 Điểm danh', name: 'Chuyên Cần 7 Ngày',     derived: 'checkinStreak', target: 7,      rewardType: 'diamond', reward: 5 },
   { id: 'pet_lv10',    cat: '🔥 Thú mạnh',  name: 'Linh Thú Cấp 10',       derived: 'maxPetLevel',   target: 10,     rewardType: 'gold',    reward: 15000 },
@@ -9736,7 +9786,12 @@ function openMenu(id){
       notify('🏪 Chỉ mua bán & giao đơn được tại Chợ Miền Tây! Mở 🗺️ Bản Đồ để coi đường đi Chợ.');
       return false;
     }
-    openMarketStall('seeds');
+    const nearStall = MARKET_STALLS.find(s => isNearMarketStall(s.id));
+    if(!nearStall){
+      notify('🚶 Hãy đi lại gần người bán ở từng gian hàng tại Chợ rồi bấm vào họ để mở sạp!');
+      return false;
+    }
+    openMarketStall(nearStall.id);
     return true;
   }
   closeAllMenus(id === 'trade');
@@ -9791,7 +9846,7 @@ function renderWorldMap(){
   if(!box) return;
   const visited = Array.isArray(G.visitedMaps) ? G.visitedMaps : ['farm'];
   const sel = selectedWorldMapZone || G.map || 'farm';
-  const cx = 190, cy = 155, r = 112;
+  const cx = 165, cy = 148, r = 98;
   const coords = { farm: { x: cx, y: cy } };
   WORLD_RING_ORDER.forEach((zId, i) => {
     const ang = -Math.PI/2 + (i * 2 * Math.PI / WORLD_RING_ORDER.length);
@@ -9818,10 +9873,10 @@ function renderWorldMap(){
     const bg = isCur ? 'linear-gradient(135deg,#0284c7,#0369a1)' : (isVis ? 'rgba(30,41,59,0.95)' : 'rgba(15,23,42,0.75)');
     const bdr = isSel ? '#fde047' : (isCur ? '#38bdf8' : (isVis ? 'rgba(148,163,184,0.5)' : 'rgba(100,116,139,0.35)'));
     nodesHtml += `
-      <button onclick="selectWorldMapZone('${zId}')" style="position:absolute;left:${pos.x - 42}px;top:${pos.y - 22}px;width:84px;min-height:42px;border-radius:11px;border:1.8px solid ${bdr};background:${bg};color:${isVis?'#f8fafc':'#64748b'};font-size:10px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-shadow:0 4px 12px rgba(0,0,0,0.45)">
+      <button onclick="selectWorldMapZone('${zId}')" style="position:absolute;left:${pos.x - 46}px;top:${pos.y - 21}px;width:92px;min-height:42px;border-radius:11px;border:1.8px solid ${bdr};background:${bg};color:${isVis?'#f8fafc':'#64748b'};font-size:9px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-shadow:0 4px 12px rgba(0,0,0,0.45)">
         ${isCur?`<span style="position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:#fde047;border:2px solid #0f172a;box-shadow:0 0 8px #fde047;animation:breathe 1.2s infinite"></span>`:''}
         <span style="font-size:15px">${isVis ? meta.icon : '❓'}</span>
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78px">${shortName}</span>
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:88px">${shortName}</span>
       </button>`;
   });
 
@@ -9835,8 +9890,8 @@ function renderWorldMap(){
     <div style="font-size:11px;color:#cbd5e1;text-align:center;margin-bottom:6px">
       Vòng tròn 8 vùng đất quanh 🏡 Nông Trại · Chỉ xem đường đi, không dịch chuyển nhanh.
     </div>
-    <div style="position:relative;width:380px;height:310px;min-height:310px;flex-shrink:0;margin:0 auto;max-width:100%;overflow:hidden;background:radial-gradient(circle,rgba(14,116,144,0.22),rgba(15,23,42,0.85));border:1px solid rgba(56,189,248,0.25);border-radius:16px">
-      <svg width="380" height="310" viewBox="0 0 380 310" style="position:absolute;inset:0;width:100%;height:100%">${svgLines}</svg>
+    <div style="position:relative;width:330px;height:296px;min-height:296px;flex-shrink:0;margin:0 auto;max-width:100%;overflow:hidden;background:radial-gradient(circle,rgba(14,116,144,0.22),rgba(15,23,42,0.85));border:1px solid rgba(56,189,248,0.25);border-radius:16px">
+      <svg width="330" height="296" viewBox="0 0 330 296" style="position:absolute;inset:0;width:100%;height:100%">${svgLines}</svg>
       ${nodesHtml}
     </div>
     <div style="margin-top:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.35);border-radius:12px;padding:10px 12px;font-size:11.5px;display:flex;flex-direction:column;gap:4px">
@@ -9854,62 +9909,89 @@ function renderWorldMap(){
 }
 
 let currentMarketStall = 'seeds';
+let currentSeedGroupFilter = 'all';
+function setSeedGroupFilter(grp){
+  currentSeedGroupFilter = grp || 'all';
+  renderMarketStall();
+}
 function openMarketStall(stallId = 'seeds'){
   if(G.map !== 'market'){
     notify('🏪 Bạn phải đến Chợ Miền Tây mới mở được sạp chợ!');
     return false;
   }
-  currentMarketStall = stallId || 'seeds';
+  const st = MARKET_STALLS.find(s => s.id === stallId) || MARKET_STALLS[0];
+  if(!isNearMarketStall(st.id)){
+    notify(`🚶 Hãy đi lại gần ${st.npcName} ở ${st.name} mới mở gian được nghen Út!`);
+    return false;
+  }
+  currentMarketStall = st.id;
   closeAllMenus();
   document.getElementById('overlay').style.display = 'block';
   const m = document.getElementById('modal-market');
   if(m) m.style.display = 'flex';
+  const ttl = document.getElementById('market-modal-title');
+  if(ttl) ttl.innerHTML = `${st.icon} ${st.name} · <span style="color:#fde047;font-size:13px">${st.npcName}</span>`;
   switchMarketStall(currentMarketStall);
   return true;
 }
 
 function switchMarketStall(stallId){
   currentMarketStall = stallId;
-  ['seeds','fert','fishing','livestock','sell','orders','phuong'].forEach(id => {
-    const btn = document.getElementById('mkt-tab-' + id);
-    if(!btn) return;
-    const act = (id === stallId);
-    btn.style.background = act ? 'linear-gradient(135deg,#15803d,#14532d)' : 'rgba(255,255,255,0.06)';
-    btn.style.color = act ? '#fff' : '#94a3b8';
-    btn.style.border = act ? '1px solid #86efac' : '1px solid rgba(255,255,255,0.1)';
-  });
   renderMarketStall();
 }
 
 function renderMarketStall(){
   const body = document.getElementById('market-stall-body');
   if(!body) return;
-  let h = '';
   const st = currentMarketStall;
+  const stallInfo = MARKET_STALLS.find(s => s.id === st) || MARKET_STALLS[0];
+  let h = `<div style="display:flex;align-items:center;gap:10px;background:rgba(20,83,45,0.28);border:1px solid rgba(74,222,128,0.35);border-radius:12px;padding:9px 11px;margin-bottom:4px">
+    <div style="font-size:26px;width:38px;height:38px;background:rgba(0,0,0,0.3);border-radius:10px;display:flex;align-items:center;justify-content:center">${stallInfo.icon}</div>
+    <div style="flex:1">
+      <div style="font-size:12px;font-weight:900;color:#fde047">${stallInfo.npcName} (${stallInfo.name})</div>
+      <div style="font-size:11px;color:#e2e8f0;font-style:italic">«${stallInfo.greeting}»</div>
+    </div>
+  </div>`;
+
   if(st === 'seeds'){
-    const keys = Object.keys(CROPS).filter(k => {
-      const c = CROPS[k];
-      if(c.type === 'pack') return true;
-      if(c.type === 'seed' && !c.fishOnly){
-        const def = CROP_DEFS[c.cropId];
-        return def && !def.isPack;
-      }
-      return false;
-    });
-    keys.forEach(k => {
-      const c = CROPS[k];
-      const def = CROP_DEFS[c.cropId];
-      const canBuy = G.gold >= c.price;
-      const note = c.type==='pack'
-        ? `Gói 4–5 hạt · Chín ${formatCropTime(def.time)} · Bán ${(def.sell||0).toLocaleString('vi-VN')}đ/ô`
-        : (def.isOrnamental ? `Cần Chậu 5.000đ · Nhỏ/Vừa/Lớn: ${def.sellTiers.small/1000}k/${def.sellTiers.medium/1000}k/${def.sellTiers.large/1000}k`
-          : (def.isFruit ? `Thu 3 lần · Lần đầu ${formatCropTime(def.time)} · Bán ${(def.sell||0).toLocaleString('vi-VN')}đ/lần`
-          : `Chín ${formatCropTime(def.time)} · ${def.note || ('Bán '+(def.sell||0).toLocaleString('vi-VN')+'đ')}`));
-      h += `<div class="item-card" style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:9px 12px;border-radius:12px">
-        <div style="font-size:28px;width:40px;height:40px;background:rgba(0,0,0,.3);border-radius:9px;display:flex;align-items:center;justify-content:center">${c.icon}</div>
-        <div style="flex:1"><b style="font-size:13px;color:#f8fafc">${c.name}</b><div style="font-size:10.5px;color:#cbd5e1">Giá: <b style="color:#fde047">${c.price.toLocaleString('vi-VN')}đ</b> · ${note}</div></div>
-        <button class="btn" style="background:${canBuy?'linear-gradient(135deg,#15803d,#14532d)':'#334155'};color:${canBuy?'#fff':'#94a3b8'};font-weight:800;font-size:11.5px;padding:6px 12px;border-radius:8px" onclick="buySeedItem('${k}',${c.price});renderMarketStall()">Mua</button>
-      </div>`;
+    const filterGroups = [
+      { id:'all',        label:'Tất cả (30)',       title:'' },
+      { id:'food',       label:'🌾 Lương thực (5)', title:'🌾 NHÓM 1: LƯƠNG THỰC (5 LOẠI)' },
+      { id:'veg',        label:'🥬 Rau màu (10)',   title:'🥬 NHÓM 2: RAU MÀU (10 LOẠI)' },
+      { id:'fruit',      label:'🥭 Ăn trái (7)',    title:'🥭 NHÓM 3: CÂY ĂN TRÁI — THU 3 LẦN (7 LOẠI)' },
+      { id:'ornamental', label:'🪴 Kiểng (8)',      title:'🪴 NHÓM 4: CÂY KIỂNG — CẦN CHẬU 5.000đ (8 LOẠI)' }
+    ];
+    h += `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">` +
+      filterGroups.map(fg => {
+        const act = currentSeedGroupFilter === fg.id;
+        return `<button class="btn" onclick="setSeedGroupFilter('${fg.id}')" style="padding:5px 8px;border-radius:8px;font-size:10.5px;font-weight:800;background:${act?'#15803d':'rgba(255,255,255,0.07)'};color:${act?'#fff':'#cbd5e1'};border:1px solid ${act?'#86efac':'rgba(255,255,255,0.12)'}">${fg.label}</button>`;
+      }).join('') +
+      `</div>`;
+
+    const groupsToShow = currentSeedGroupFilter === 'all'
+      ? filterGroups.filter(fg => fg.id !== 'all')
+      : filterGroups.filter(fg => fg.id === currentSeedGroupFilter);
+
+    groupsToShow.forEach(fg => {
+      const groupDefs = Object.values(CROP_DEFS).filter(d => d.group === fg.id && !d.fishOnly);
+      if(groupDefs.length === 0) return;
+      h += `<div style="font-size:11.5px;font-weight:900;color:#86efac;background:rgba(21,128,61,0.16);border-left:3px solid #4ade80;padding:5px 8px;border-radius:6px;margin:4px 0">${fg.title}</div>`;
+      groupDefs.forEach(def => {
+        const k = def.isPack ? `pack_${def.id}` : `seed_${def.id}`;
+        const c = CROPS[k];
+        if(!c) return;
+        const canBuy = G.gold >= c.price;
+        const note = c.type==='pack'
+          ? `Gói 4–5 hạt · Chín ${formatCropTime(def.time)} · Bán ${(def.sell||0).toLocaleString('vi-VN')}đ/ô`
+          : (def.isOrnamental ? `Cần Chậu 5.000đ · Nhỏ/Vừa/Lớn: ${def.sellTiers.small/1000}k/${def.sellTiers.medium/1000}k/${def.sellTiers.large/1000}k`
+            : (def.isFruit ? `Thu 3 lần · Lần đầu ${formatCropTime(def.time)} · Bán ${(def.sell||0).toLocaleString('vi-VN')}đ/lần`
+            : `Chín ${formatCropTime(def.time)} · ${def.note || ('Bán '+(def.sell||0).toLocaleString('vi-VN')+'đ')}`));
+        h += `<div class="item-card" style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:9px 12px;border-radius:12px">
+          <div style="font-size:28px;width:40px;height:40px;background:rgba(0,0,0,.3);border-radius:9px;display:flex;align-items:center;justify-content:center">${c.icon}</div>
+          <div style="flex:1"><b style="font-size:13px;color:#f8fafc">${c.name}</b><div style="font-size:10.5px;color:#cbd5e1">Giá: <b style="color:#fde047">${c.price.toLocaleString('vi-VN')}đ</b> · ${note}</div></div>
+          <button class="btn" style="background:${canBuy?'linear-gradient(135deg,#15803d,#14532d)':'#334155'};color:${canBuy?'#fff':'#94a3b8'};font-weight:800;font-size:11.5px;padding:6px 12px;border-radius:8px" onclick="buySeedItem('${k}',${c.price});renderMarketStall()">Mua</button>
+        </div>`;
+      });
     });
   } else if(st === 'fert'){
     ['ure','phan_chuong','chau_kieng'].forEach(k => {
@@ -10528,6 +10610,11 @@ function renderPlotActionModal(plot){
 
 function updateHUD(){
   checkGoldEarnedDelta();
+  const pNameEl = document.getElementById('hud-player-name');
+  if(pNameEl){
+    const uname = (typeof getCurrentUser === 'function' && getCurrentUser()) ? getCurrentUser() : 'Út Miền Tây';
+    pNameEl.textContent = `🧑‍🌾 ${uname}`;
+  }
   document.getElementById('hud-gold').textContent=(G.gold || 0).toLocaleString('vi-VN');
   updateDailyRedDot();
   const dEl = document.getElementById('hud-diamond');

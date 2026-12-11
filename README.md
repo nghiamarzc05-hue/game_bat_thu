@@ -11,14 +11,14 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 ## 🌟 Tính Năng Nổi Bật
 
 ### 🏡 1. Nông Trại Trung Tâm & Kinh Tế Ổn Định
-* **Nông Trại Trung Tâm** gộp Nhà, Bếp, Ruộng 5×5, Ao Cá, 4 Chuồng Chăn Nuôi và Sân Thả Thú Bảo.
+* **Nông Trại Trung Tâm** gộp Nhà Của Bạn (có Bếp Trong Nhà), Ruộng 5×5, Ao Cá, 4 Chuồng Chăn Nuôi và Sân Thả Thú Bảo.
 * **Mở rộng đất trồng (4 → 25 ô)**: Ô đầu miễn phí, mua thêm ở Phú Ông tại Chợ (từ `100.000đ` tăng dần `+20%/ô`, tối đa `1.000.000đ/ô`).
 * **30 Cây Trồng (4 nhóm)**: Lương thực (`Lúa`, `Bắp`, `Khoai Lang`, `Khoai Mì`, `Lúa Mì`), Rau màu (`Xà Lách`, `Rau Muống`, `Rau Nhút`, `Ngò Gai`, `Ngò Rí`, `Húng Quế`, `Dưa Leo`, `Chuối`, `Dưa Hấu`, `Dưa Gang`), Cây ăn trái thu 3 lần (`Xoài`, `Dừa`, `Đu Đủ`, `Quýt Cái Bè`, `Mít`, `Vú Sữa`, `Sầu Riêng`), và 8 Cây kiểng (+ `Sen Cổ`).
 * **Phân bón & Độ ẩm thực**: Tưới nước giữ ẩm **1 giờ thực**; đất khô giảm tốc độ lớn còn `0,5×`; cây chín để quá **48 giờ thực** sẽ héo. Phân `Ure` (+30%, chai đất sau 4 lần), `Phân Chuồng` (+35% & cải tạo đất), `Bùn Phù Sa` (+50% cho 4 ô & cải tạo đất).
 
 ### 🐄 2. Chăn Nuôi, Bếp 13 Món & Đơn Đặt Hàng
 * **4 loại chuồng**: `Gà`, `Vịt`, `Heo`, `Bò` (xây `50k`/`100k`), cho ăn 1 lần bằng nông sản, thu `Trứng` (30 phút, chứa 10), `Sữa Bò` (1 giờ, con cái), `Thịt` (2 ngày). Chuồng xuống cấp theo thời gian thực sau 3 ngày không bảo trì.
-* **Bếp Bà Tư**: Nấu **13 món ăn miền Tây** (hồi HP/MaxHP Thú Bảo hoặc bán Chợ) và chế **Thuốc Thảo Dược** (`🧪` hồi 100% MaxHP); có **cảnh báo 10 giây trước khi khét** cho món khó (`Bánh Chuối Hấp`, `Cá Lốc Nướng Trui`). Hỗ trợ mua **bếp thứ 2** (`50k`) và thuê (`10k/ngày`) hoặc mua **người phụ bếp** (`150k`).
+* **Bếp Trong Nhà**: Bấm vào **Nhà Của Bạn** để mở bếp nấu **13 món ăn miền Tây** (hồi HP/MaxHP Thú Bảo hoặc bán Chợ) và chế **Thuốc Thảo Dược** (`🧪` hồi 100% MaxHP); có **cảnh báo 10 giây trước khi khét** cho món khó (`Bánh Chuối Hấp`, `Cá Lốc Nướng Trui`). Hỗ trợ mua **bếp thứ 2** (`50k`) và thuê (`10k/ngày`) hoặc mua **người phụ bếp** (`150k`).
 * **Đơn đặt hàng**: 5 đơn cơ bản mỗi ngày + 5–10 đơn chợ ngẫu nhiên, trả giá **×1,5**, đơn hết ngày không phạt; đơn đặc biệt của Phú Ông thưởng thêm kim cương.
 
 ### 🐾 3. Hệ Thống Thú Bảo (16 Loài · 6 Hệ · Thả Sân)
@@ -32,11 +32,11 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 
 ### 🗺️ 5. Bản Đồ Vòng Tròn 8 Điểm, Đồ Nhặt, Thời Tiết & Tân Thủ
 * **Vòng tròn 8 vùng quanh Nông Trại**: `Ruộng Bỏ Hoang → Đồng Cỏ → Rừng Sương Mù → Chợ → Biển Khơi → Hồ Sen → Hầm Mỏ → Núi Cao → Ruộng Bỏ Hoang`. Bản đồ thế giới có sương mù dấu `?` (chỉ xem, không dịch chuyển nhanh).
-* **Chợ Miền Tây**: trung tâm mua/bán duy nhất với **7 gian hàng** (`Hạt Giống`, `Phân Bón`, `Đồ Câu`, `Gia Súc & Thú Cưỡi`, `Thu Mua`, `Đơn Hàng`, `Phú Ông`).
+* **Chợ Miền Tây**: trung tâm mua/bán duy nhất với **7 gian hàng** có 7 người bán đứng tại sạp kèm thoại miền Tây (đi lại gần bấm vào người bán để mở: `Hạt Giống`, `Phân Bón`, `Đồ Câu`, `Gia Súc & Thú Cưỡi`, `Thu Mua`, `Đơn Hàng`, `Phú Ông`).
 * **Đồ nhặt đặc sản** (reset mỗi **1 giờ thực**, ra/vào map không reset): Kim cương/Rương `5%`, Thảo Dược / Nấm Rừng / Củ Sen `10%`.
 * **Thời tiết động**: mỗi đợt dài **120 giây (2 phút)** (`Mưa` tự ẩm ruộng & +10% cá cắn nhanh, `Nắng Đẹp` cây lớn +10% & đất khô nhanh hơn, `Sương Mù` thêm thú hoang).
 * **Thú cưỡi ở Gian Gia Súc**: `Cưỡi Heo` (`30 💎`), `Xe Đạp` (`50 💎`), `Xe Honda Dream` (`100 💎`).
-* **Hướng dẫn 8 bước & Quy đổi Save Cũ**: người mới khởi đầu `30.000đ` với chuỗi 8 bước (`+2.000đ/bước`, `+10.000đ` cuối chuỗi, có nút `Bỏ qua`) mở khóa Điểm Danh (`5k → 30k + 10 💎`), Nhiệm Vụ Ngày (`5k/8k/10k` + `15k`) và Thành Tựu. Save cũ tự quy đổi sang hệ mới và bảo toàn tiền, kim cương, thú, túi đồ, đất.
+* **Hướng dẫn 8 bước & Quy đổi Save Cũ**: người mới khởi đầu `30.000đ` và sẵn **5 phần mồi trùn** để câu ngay, đi theo chuỗi 8 bước (`+2.000đ/bước`, `+10.000đ` cuối chuỗi, có nút `Bỏ qua`) mở khóa Điểm Danh (`5k → 30k + 10 💎`), Nhiệm Vụ Ngày (`5k/8k/10k` + `15k`) và Thành Tựu. Save cũ tự quy đổi sang hệ mới và bảo toàn tiền, kim cương, thú, túi đồ, đất.
 
 ---
 
