@@ -11,18 +11,18 @@ Game nhập vai 2D phong cách **Nông Trại & Săn Bắt Thú Bảo Miền Tâ
 ## 🌟 Tính Năng Nổi Bật
 
 ### 🏡 1. Nông Trại Trung Tâm & Kinh Tế Ổn Định
-* **Nông Trại Trung Tâm** gộp Nhà Của Bạn (có Bếp Trong Nhà), Ruộng 5×5, Ao Cá, 4 Chuồng Chăn Nuôi và Sân Thả Thú Bảo.
+* **Sân Nông Trại & Map Nhà Riêng**: Ngoài sân có **Nhà Của Bạn**, **Ao Cá** và **8 cổng** đi vòng tròn 8 vùng đất; đi tới cửa nhà vào **map Nhà riêng** (`Trong Nhà`) gồm **Ruộng 5×5**, **4 Chuồng Chăn Nuôi**, **Khu Thả Thú Bảo** và **Khu Bếp Nấu** vật lý.
 * **Mở rộng đất trồng (4 → 25 ô)**: Ô đầu miễn phí, mua thêm ở Phú Ông tại Chợ (từ `100.000đ` tăng dần `+20%/ô`, tối đa `1.000.000đ/ô`).
 * **30 Cây Trồng (4 nhóm)**: Lương thực (`Lúa`, `Bắp`, `Khoai Lang`, `Khoai Mì`, `Lúa Mì`), Rau màu (`Xà Lách`, `Rau Muống`, `Rau Nhút`, `Ngò Gai`, `Ngò Rí`, `Húng Quế`, `Dưa Leo`, `Chuối`, `Dưa Hấu`, `Dưa Gang`), Cây ăn trái thu 3 lần (`Xoài`, `Dừa`, `Đu Đủ`, `Quýt Cái Bè`, `Mít`, `Vú Sữa`, `Sầu Riêng`), và 8 Cây kiểng (+ `Sen Cổ`).
 * **Phân bón & Độ ẩm thực**: Tưới nước giữ ẩm **1 giờ thực**; đất khô giảm tốc độ lớn còn `0,5×`; cây chín để quá **48 giờ thực** sẽ héo. Phân `Ure` (+30%, chai đất sau 4 lần), `Phân Chuồng` (+35% & cải tạo đất), `Bùn Phù Sa` (+50% cho 4 ô & cải tạo đất).
 
 ### 🐄 2. Chăn Nuôi, Bếp 13 Món & Đơn Đặt Hàng
 * **4 loại chuồng**: `Gà`, `Vịt`, `Heo`, `Bò` (xây `50k`/`100k`), cho ăn 1 lần bằng nông sản, thu `Trứng` (30 phút, chứa 10), `Sữa Bò` (1 giờ, con cái), `Thịt` (2 ngày). Chuồng xuống cấp theo thời gian thực sau 3 ngày không bảo trì.
-* **Bếp Trong Nhà**: Bấm vào **Nhà Của Bạn** để mở bếp nấu **13 món ăn miền Tây** (hồi HP/MaxHP Thú Bảo hoặc bán Chợ) và chế **Thuốc Thảo Dược** (`🧪` hồi 100% MaxHP); có **cảnh báo 10 giây trước khi khét** cho món khó (`Bánh Chuối Hấp`, `Cá Lốc Nướng Trui`). Hỗ trợ mua **bếp thứ 2** (`50k`) và thuê (`10k/ngày`) hoặc mua **người phụ bếp** (`150k`).
+* **Bếp Nấu Trong Nhà**: Đi lại gần khu **Bếp Nấu** trong map Nhà để nấu **13 món ăn miền Tây** (bán Chợ / giao đơn) và chế **Thuốc Thảo Dược** (`🧪` hồi 100% MaxHP); có **cảnh báo 10 giây trước khi khét** cho món khó (`Bánh Chuối Hấp`, `Cá Lốc Nướng Trui`). Hỗ trợ mua **bếp thứ 2** (`50k`, thành 4 ô) và thuê (`10k/ngày`) hoặc mua **người phụ bếp** (`150k`) đứng cạnh bếp trong nhà.
 * **Đơn đặt hàng**: 5 đơn cơ bản mỗi ngày + 5–10 đơn chợ ngẫu nhiên, trả giá **×1,5**, đơn hết ngày không phạt; đơn đặc biệt của Phú Ông thưởng thêm kim cương.
 
 ### 🐾 3. Hệ Thống Thú Bảo (16 Loài · 6 Hệ · Thả Sân)
-* **Thả chạy tự do quanh sân nông trại**: tối đa **5 Thú Bảo** cùng lúc; bấm vào thú để coi tên và tư chất (`S–F`).
+* **Thả chạy tự do trong Khu Thú Bảo (map Nhà)**: tối đa **5 Thú Bảo** cùng lúc; bấm vào thú để coi tên và tư chất (`S–F`).
 * **Chiến đấu theo lượt & Bắt thú**: Đánh Thường, Tuyệt Chiêu (`×2,2`, hồi chiêu 2 lượt), chọn thủ công `🧺 Nơm Thường` (`2.000đ`) hoặc `🕸️ Nơm Bắt Thần Kỳ` (`+40%` tỉ lệ bắt, rớt 5% khi câu cá/xới đất/mở Bình Cổ). Thắng thú hoang `+2.000đ`, thua còn 25% MaxHP.
 
 ### 🎣 4. Câu Cá Lắp Bộ 5 Món & Giá Cá Cố Định

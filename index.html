@@ -1457,9 +1457,9 @@ const RECIPES = {
   chao_vit:           { id:'chao_vit',           name:'Cháo Vịt',             icon:getItemIcon('chao_vit'),           sell:48000, cookSec:240, hard:false, req:[{key:'lua',qty:1},{key:'thit_vit',qty:1}], desc:'Cháo vịt nóng hổi ngọt thanh.' },
   bo_xao_bap:         { id:'bo_xao_bap',         name:'Bò Xào Bắp',           icon:getItemIcon('bo_xao_bap'),         sell:155000,cookSec:300, hard:false, req:[{key:'thit_bo',qty:1},{key:'bap',qty:1}], desc:'Món xịn ×5 vốn từ thịt bò tươi.' },
   ca_ro_kho_dua_leo:  { id:'ca_ro_kho_dua_leo',  name:'Cá Rô Kho Dưa Leo',    icon:getItemIcon('ca_ro_kho_dua_leo'),  sell:28000, cookSec:240, hard:false, req:[{key:'ca_ro',qty:2},{key:'dua_leo',qty:1}], desc:'Cá rô đồng kho tộ chấm dưa leo giòn.' },
-  canh_chua_ca:       { id:'canh_chua_ca',       name:'Canh Chua Cá',         icon:getItemIcon('canh_chua_ca'),       sell:42000, cookSec:300, hard:false, req:[{anyOf:['ca_do','ca_tre'],qty:1,label:'Cá dồ/cá trê'},{anyOf:['rau_muong','rau_nhut'],qty:1,label:'Rau muống/nhút'},{key:'ngo_gai',qty:1}], desc:'Canh chua Nam Bộ nấu rau muống hoặc rau nhút.' },
-  ca_loc_nuong_trui:  { id:'ca_loc_nuong_trui',  name:'Cá Lốc Nướng Trui',    icon:getItemIcon('ca_loc_nuong_trui'),  sell:60000, cookSec:600, hard:true,  req:[{key:'ca_loc',qty:1},{key:'xa_lach',qty:1}], desc:'Món khó (10p) phải canh lửa cuốn xà lách!' },
-  lau_nam_rau_vuon:   { id:'lau_nam_rau_vuon',   name:'Lẩu Nấm Rau Vườn',     icon:getItemIcon('lau_nam_rau_vuon'),   sell:30000, cookSec:300, hard:false, req:[{key:'nam_rung',qty:1},{anyOf:['xa_lach','rau_muong','rau_nhut'],qty:2,label:'Rau lá'}], desc:'Nấm Rừng Sương Mù nhúng cùng rau vườn tươi.' },
+  canh_chua_ca:       { id:'canh_chua_ca',       name:'Canh Chua Cá',         icon:getItemIcon('canh_chua_ca'),       sell:42000, cookSec:300, hard:false, req:[{anyOf:['ca_ro','ca_sac','ca_tre','ca_do','ca_loc','tom_cang','luon_dong','cua_ca_mau'],qty:1,label:'Cá'},{anyOf:['rau_muong','rau_nhut'],qty:1,label:'Rau muống/nhút'}], desc:'Canh chua Nam Bộ nấu cá cùng rau muống hoặc rau nhút.' },
+  ca_loc_nuong_trui:  { id:'ca_loc_nuong_trui',  name:'Cá Lốc Nướng Trui',    icon:getItemIcon('ca_loc_nuong_trui'),  sell:60000, cookSec:600, hard:true,  req:[{key:'ca_loc',qty:1}], desc:'Món khó (10p): phải đứng gần bếp canh lửa!' },
+  lau_nam_rau_vuon:   { id:'lau_nam_rau_vuon',   name:'Lẩu Nấm Rau Vườn',     icon:getItemIcon('lau_nam_rau_vuon'),   sell:30000, cookSec:300, hard:false, req:[{key:'nam_rung',qty:1},{anyOf:['xa_lach','rau_muong','rau_nhut'],qty:1,label:'Rau vườn'}], desc:'Nấm Rừng Sương Mù nhúng cùng rau vườn tươi.' },
   thuoc_thao_duoc:    { id:'thuoc_thao_duoc',    name:'Thuốc Thảo Dược',      icon:getItemIcon('thuoc_thao_duoc'),    sell:20000, cookSec:120, hard:false, isMedicine:true, req:[{key:'thao_duoc',qty:3}], desc:'Thú Bảo uống hồi đầy 100% máu, hoặc bán 20.000đ.' }
 };
 
@@ -1590,6 +1590,7 @@ function defaultFishingObj(){
 
 // Đầy đủ 16 Pet
 const WILD_TEMPLATES={
+  home:[],
   farm:[],
   fields:[{name:'Gà Đá Chọi',icon:'🐓',el:'Lôi',hp:75,atk:18},{name:'Chó Cỏ Giữ Nhà',icon:'🐕',el:'Thổ',hp:90,atk:20},{name:'Mèo Mướp Vườn',icon:'🐱',el:'Mộc',hp:80,atk:17}],
   mist_forest:[{name:'Dơi Sương Mù',icon:'🦇',el:'Lôi',hp:85,atk:22},{name:'Vượn Hú Đêm',icon:'🐒',el:'Mộc',hp:105,atk:24}],
@@ -1625,6 +1626,13 @@ function isNearMarketStall(stallId){
 }
 
 const MAPS={
+  home: {
+    name:'🏡 Trong Nhà',
+    bg:[[68,52,38],[62,47,34],[74,57,42]],
+    portals:[
+      {tx:4, ty:15, to:'farm', label:'🚪 Ra Sân Nông Trại', spawnTx:4, spawnTy:5}
+    ]
+  },
   farm: {
     name:'🏡 Nông Trại',
     bg:[[42,98,50],[36,88,44],[30,78,38]],
@@ -2087,7 +2095,7 @@ function _isBlockedPx(px,py,isPlayer=false){
   if(tx<1||tx>=COLS-1||ty<1||ty>=ROWS-1) return true;
   if(!isPlayer){
     if(MAPS[G.map] && MAPS[G.map].portals.some(p=>p.tx===tx&&p.ty===ty)) return true;
-    if(G.map==='farm'&&G.plots.some(p=>p.tx===tx&&p.ty===ty)) return true;
+    if(G.map==='home'&&G.plots.some(p=>p.tx===tx&&p.ty===ty)) return true;
   }
   return false;
 }
@@ -2574,8 +2582,8 @@ function handleCanvasPointerDown(clientX, clientY){
     return;
   }
 
-  // Bấm vào Thú Bảo đang thả chạy tự do quanh sân nông trại để coi tên / tư chất
-  if(G.map === 'farm' && Array.isArray(farmRoamPets)){
+  // Bấm vào Thú Bảo đang thả chạy tự do trong nhà để coi tên / tư chất
+  if(G.map === 'home' && Array.isArray(farmRoamPets)){
     const clickedRoam = farmRoamPets.find(rp => Math.hypot(mx - (rp.px + TS/2), my - (rp.py + TS/2)) < 26);
     if(clickedRoam && clickedRoam.petRef){
       const pr = clickedRoam.petRef;
@@ -2598,11 +2606,29 @@ function handleCanvasPointerDown(clientX, clientY){
 
   const ttx=Math.floor(mx/TS), tty=Math.floor(my/TS);
   if(ttx>0&&ttx<COLS-1&&tty>0&&tty<ROWS-1){
-    // Trên Nông Trại trung tâm (đã gộp Nhà, Bếp trong nhà, Ruộng 5x5, Ao, Chuồng, Sân Thú)
+    // Trên Sân Nông Trại: chỉ còn căn Nhà (bấm để đi vào map Nhà), Ao Cá & 8 cổng
     if(G.map === 'farm'){
-      // 1. Nhà của người chơi (tx: 2..5, ty: 2..4) -> bấm vào nhà mở Bếp trong nhà
       if(ttx >= 2 && ttx <= 5 && tty >= 2 && tty <= 4){
-        openMenu('cook');
+        if(Math.hypot(P.px - 3.5*TS, P.py - 4.5*TS) <= TS * 3.8){
+          enterMapZone('home', 4, 13);
+        } else {
+          P.targetPx = 4*TS; P.targetPy = 5*TS;
+          P.marker = { px: P.targetPx, py: P.targetPy, alpha: 1 };
+        }
+        return;
+      }
+    }
+
+    // Trong Map Nhà: Bếp nấu vật lý, Chuồng gia súc, Ruộng 5x5 & Cửa ra sân
+    if(G.map === 'home'){
+      // 1. Khu Bếp Nấu vật lý (tx: 2..6, ty: 3..5)
+      if(ttx >= 2 && ttx <= 6 && tty >= 3 && tty <= 5){
+        if(isPlayerNearKitchen()){
+          openMenu('cook');
+        } else {
+          P.targetPx = 4*TS; P.targetPy = 6*TS;
+          P.marker = { px: P.targetPx, py: P.targetPy, alpha: 1 };
+        }
         return;
       }
       // 2. Khu Chuồng Chăn Nuôi (tx: 19..25, ty: 4..11)
@@ -2614,6 +2640,16 @@ function handleCanvasPointerDown(clientX, clientY){
       const clickedPlot = G.plots.find(p => p.tx === ttx && p.ty === tty);
       if(clickedPlot){
         openPlotActionModal(clickedPlot);
+        return;
+      }
+      // 4. Cửa ra Sân Nông Trại (tx: 3..5, ty: 14..15)
+      if(ttx >= 3 && ttx <= 5 && tty >= 14 && tty <= 15){
+        if(Math.hypot(P.px - 4*TS, P.py - 14.5*TS) <= TS * 3){
+          enterMapZone('farm', 4, 5);
+        } else {
+          P.targetPx = 4*TS; P.targetPy = 15*TS;
+          P.marker = { px: P.targetPx, py: P.targetPy, alpha: 1 };
+        }
         return;
       }
     }
@@ -2701,8 +2737,8 @@ function drawTiles(){
 
     // Họa tiết mặt đất theo từng vùng (Biome Ground Details - HD Smooth Shading)
     if(m==='farm'){
-      // Đường đất nối chữ thập ra cổng & vòng dưới khu chuồng trại (không đè lên ô chuồng gia súc)
-      const onPath = (ty===8 && tx>=2 && tx<=18) || (tx===14 && ty>=2 && ty<=14) || (tx>=7 && tx<=13 && ty>=4 && ty<=10) || (tx===18 && ty>=8 && ty<=12) || (ty===12 && tx>=18 && tx<=27) || (tx===27 && ty===11);
+      // Đường đất nối cửa nhà, ao cá và chữ thập ra các cổng (ngoài sân không còn ruộng/chuồng)
+      const onPath = (ty===8 && tx>=2 && tx<=27) || (tx===14 && ty>=2 && ty<=14) || (tx===4 && ty>=5 && ty<=10);
       if(onPath){
         ctx.fillStyle = n<0.5 ? '#926239' : '#855832';
         rr(ctx,px+1,py+1,TS-2,TS-2,4); ctx.fill();
@@ -2714,6 +2750,16 @@ function drawTiles(){
         ctx.beginPath(); ctx.moveTo(px+10,py+19); ctx.quadraticCurveTo(px+8,py+13,px+7,py+11);
         ctx.moveTo(px+13,py+19); ctx.quadraticCurveTo(px+15,py+12,px+16,py+10); ctx.stroke();
         if(n>0.86){ ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(px+12,py+11,1.8,0,Math.PI*2); ctx.fill(); }
+      }
+    } else if(m==='home'){
+      // Nền nhà gỗ / sân gạch trong nhà kết nối Bếp, Ruộng, Chuồng, Khu Thú Bảo & Cửa ra
+      const inStone = (tx===4 && ty>=5 && ty<=15) || (ty===8 && tx>=4 && tx<=18) || (tx===18 && ty>=8 && ty<=12) || (ty===12 && tx>=18 && tx<=27);
+      if(inStone){
+        ctx.fillStyle = n<0.5 ? '#9a6b43' : '#8b5e38';
+        rr(ctx,px+1,py+1,TS-2,TS-2,4); ctx.fill();
+      } else {
+        ctx.fillStyle = ((tx+ty)%2===0) ? 'rgba(120,83,51,0.34)' : 'rgba(92,62,38,0.3)';
+        ctx.fillRect(px,py,TS,TS);
       }
     } else if(m==='fields' && n>0.35){
       // Đồng lúa vàng đung đưa + hạt lúa chín óng ánh
@@ -2813,7 +2859,7 @@ function drawCoconutTree(tx, ty, t, scale=1){
 function drawBiomeProps(t){
   const m=G.map;
   if(m==='farm'){
-    // 1. Nhà Của Người Chơi (bếp đưa vô trong nhà: tx=2..5, ty=2..4)
+    // 1. Nhà Của Người Chơi (bấm vào để chuyển cảnh vào map Trong Nhà)
     const hx=2*TS, hy=2*TS;
     ctx.fillStyle='rgba(0,0,0,.35)'; rr(ctx,hx+4,hy+12,TS*4-4,TS*2.6,8); ctx.fill();
     // Vách gỗ
@@ -2843,14 +2889,14 @@ function drawBiomeProps(t){
       ctx.fillStyle=`rgba(226,232,240,${sa})`;
       ctx.beginPath(); ctx.arc(sx,sy,5+i*2,0,Math.PI*2); ctx.fill();
     }
-    // Bảng tên Nhà Của Bạn (bếp nằm trong nhà)
+    // Bảng tên Nhà Của Bạn (vào trong nhà có bếp, ruộng, chuồng, thú bảo)
     ctx.fillStyle='#451a03'; rr(ctx,hx+20,hy+22,88,14,4); ctx.fill();
     ctx.fillStyle='#fde047'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center';
     ctx.fillText('🏡 NHÀ CỦA BẠN',hx+64,hy+32);
     if(Math.hypot(P.px-(hx+64), P.py-(hy+70))<TS*3.4){
-      ctx.fillStyle='rgba(15,23,42,.92)'; rr(ctx,hx+6,hy+86,120,16,6); ctx.fill();
-      ctx.fillStyle='#fdba74'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
-      ctx.fillText('🍳 Bấm nhà để vào Bếp',hx+66,hy+97);
+      ctx.fillStyle='rgba(15,23,42,.92)'; rr(ctx,hx+2,hy+86,128,16,6); ctx.fill();
+      ctx.fillStyle='#86efac'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🚪 Bấm / E để Vào Nhà',hx+66,hy+97);
     }
 
     // 2. Ao Cá & Cầu Khỉ (Góc dưới trái: tx=2..6, ty=11..14)
@@ -2898,15 +2944,61 @@ function drawBiomeProps(t){
     ctx.strokeStyle='#ca8a04'; ctx.lineWidth=2;
     ctx.beginPath(); ctx.moveTo(px+12, py+30); ctx.quadraticCurveTo(px+64, py+26, px+116, py+30); ctx.stroke();
 
-    // 3. Khu Vườn Ruộng 5x5 (tx=10..14, ty=5..9)
+    // 3. Rặng Dừa Bến Tre quanh sân nông trại
+    drawCoconutTree(6.3*TS, 5.2*TS, t, 0.9);
+    drawCoconutTree(6.5*TS, 13.8*TS, t, 0.95);
+    drawCoconutTree(21.5*TS, 5.2*TS, t, 0.95);
+    drawCoconutTree(20.5*TS, 12.6*TS, t, 0.9);
+  } else if(m==='home'){
+    // MAP TRONG NHÀ: 1. Khu Bếp Nấu vật lý (tx=2..6, ty=3..5)
+    const kx = 2.1*TS, ky = 3.0*TS;
+    ctx.fillStyle='rgba(120,53,15,0.52)'; rr(ctx, kx, ky, 4.2*TS, 2.3*TS, 10); ctx.fill();
+    ctx.strokeStyle='#fb923c'; ctx.lineWidth=2; rr(ctx, kx, ky, 4.2*TS, 2.3*TS, 10); ctx.stroke();
+    // Bàn bếp & Lò lửa (1 bếp = 2 ô, mua bếp thứ 2 = 4 ô)
+    const kCount = (G.kitchen && G.kitchen.kitchenCount >= 2) ? 2 : 1;
+    for(let b=0; b<kCount; b++){
+      const bx = kx + 14 + b*56, by = ky + 20;
+      ctx.fillStyle='#292524'; rr(ctx, bx, by, 44, 30, 5); ctx.fill();
+      ctx.strokeStyle='#78350f'; ctx.lineWidth=1.5; rr(ctx, bx, by, 44, 30, 5); ctx.stroke();
+      const cookingNow = G.kitchen && Array.isArray(G.kitchen.slots) && (G.kitchen.slots[b*2] || G.kitchen.slots[b*2+1]);
+      ctx.fillStyle=cookingNow?'#f97316':'#44403c';
+      ctx.beginPath(); ctx.arc(bx+13, by+15, 6, 0, Math.PI*2); ctx.arc(bx+31, by+15, 6, 0, Math.PI*2); ctx.fill();
+      if(cookingNow){
+        ctx.fillStyle='#fef08a';
+        ctx.beginPath(); ctx.arc(bx+13, by+14+Math.sin(t*9+b)*1.5, 2.5, 0, Math.PI*2); ctx.arc(bx+31, by+14+Math.cos(t*9+b)*1.5, 2.5, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.fillStyle='rgba(15,23,42,0.9)'; rr(ctx, kx+10, ky-12, 114, 16, 6); ctx.fill();
+    ctx.strokeStyle='#fdba74'; ctx.lineWidth=1; rr(ctx, kx+10, ky-12, 114, 16, 6); ctx.stroke();
+    ctx.fillStyle='#fdba74'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(`🍳 BẾP NẤU (${kCount*2} ô)`, kx+67, ky-1);
+    if(isPlayerNearKitchen()){
+      ctx.fillStyle='rgba(15,23,42,.92)'; rr(ctx, kx+8, ky+56, 122, 16, 6); ctx.fill();
+      ctx.fillStyle='#fde047'; ctx.font='bold 8.5px sans-serif';
+      ctx.fillText('🍳 Bấm / E để Nấu Ăn', kx+69, ky+67);
+    }
+
+    // Người Ở Phú Ông đứng phụ bếp nếu đã thuê hoặc mua
+    if(typeof isHelperActive === 'function' && isHelperActive()){
+      const hx = 6.7*TS, hy = 4.2*TS;
+      ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(hx, hy+12, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#15803d'; rr(ctx, hx-8, hy-6, 16, 16, 4); ctx.fill();
+      ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.arc(hx, hy-11, 7, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ca8a04'; ctx.beginPath(); ctx.moveTo(hx-11, hy-14); ctx.lineTo(hx, hy-24); ctx.lineTo(hx+11, hy-14); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='rgba(15,23,42,0.88)'; rr(ctx, hx-30, hy-38, 60, 13, 4); ctx.fill();
+      ctx.fillStyle='#86efac'; ctx.font='bold 7.5px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🧑‍🌾 Người Ở', hx, hy-29);
+    }
+
+    // 2. Khu Vườn Ruộng 5x5 (tx=10..14, ty=5..9)
     ctx.strokeStyle='#ca8a04'; ctx.lineWidth=2;
     ctx.strokeRect(9.7*TS, 4.7*TS, 5.6*TS, 5.6*TS);
-    ctx.fillStyle='rgba(15,23,42,0.85)'; rr(ctx, 10*TS, 4.0*TS, 152, 16, 5); ctx.fill();
+    ctx.fillStyle='rgba(15,23,42,0.88)'; rr(ctx, 10*TS, 4.0*TS, 152, 16, 5); ctx.fill();
     ctx.strokeStyle='#4ade80'; ctx.lineWidth=1; rr(ctx, 10*TS, 4.0*TS, 152, 16, 5); ctx.stroke();
     ctx.fillStyle='#86efac'; ctx.font='bold 8.5px sans-serif'; ctx.textAlign='center';
     ctx.fillText(`🌾 Vườn Ruộng (${G.unlockedPlots||4}/25 ô)`, 10*TS + 76, 4.0*TS + 11);
 
-    // Khu Chuồng Gia Súc (tx=19..25, ty=4..11) — 4 chuồng riêng: Gà, Vịt, Heo, Bò
+    // 3. Khu Chuồng Gia Súc (tx=19..25, ty=4..11) — 4 chuồng riêng: Gà, Vịt, Heo, Bò
     const penRects = [
       { key:'ga',  x:19.1*TS, y:4.3*TS, w:3.1*TS, h:3.3*TS },
       { key:'vit', x:22.4*TS, y:4.3*TS, w:3.1*TS, h:3.3*TS },
@@ -2940,22 +3032,17 @@ function drawBiomeProps(t){
       }
     });
 
-    // Sân Thả Thú Bảo (tx=9..18, ty=11..13)
-    ctx.fillStyle='rgba(76,29,149,0.12)'; rr(ctx, 9*TS, 11*TS, 9*TS, 2.8*TS, 10); ctx.fill();
-    ctx.strokeStyle='rgba(196,181,253,0.65)'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);
+    // 4. Khu Thả Thú Bảo trong nhà (tx=9..18, ty=11..13)
+    ctx.fillStyle='rgba(76,29,149,0.14)'; rr(ctx, 9*TS, 11*TS, 9*TS, 2.8*TS, 10); ctx.fill();
+    ctx.strokeStyle='rgba(196,181,253,0.68)'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);
     rr(ctx, 9*TS, 11*TS, 9*TS, 2.8*TS, 10); ctx.stroke(); ctx.setLineDash([]);
     ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
-    const sanW = Math.ceil(ctx.measureText('🐾 Sân Thú Bảo').width) + 18;
+    const sanW = Math.ceil(ctx.measureText('🐾 Khu Thú Bảo').width) + 18;
     const sanX = 13.5*TS - sanW/2, sanY = 13.05*TS;
     ctx.fillStyle='rgba(15,23,42,0.88)'; rr(ctx, sanX, sanY, sanW, 18, 7); ctx.fill();
     ctx.strokeStyle='rgba(196,181,253,0.85)'; ctx.lineWidth=1; rr(ctx, sanX, sanY, sanW, 18, 7); ctx.stroke();
     ctx.fillStyle='#f5f3ff';
-    ctx.fillText('🐾 Sân Thú Bảo', 13.5*TS, sanY + 12.5);
-
-    // 5. Rặng Dừa Bến Tre quanh nông trại
-    drawCoconutTree(6.3*TS, 5.2*TS, t, 0.9);
-    drawCoconutTree(6.5*TS, 13.8*TS, t, 0.95);
-    drawCoconutTree(17.5*TS, 4.3*TS, t, 0.95);
+    ctx.fillText('🐾 Khu Thú Bảo', 13.5*TS, sanY + 12.5);
   } else if(m==='market'){
     // Sân gạch Chợ Miền Tây & 7 Gian Hàng (đặt thấp tránh thanh HUD trên)
     ctx.fillStyle='rgba(254,240,138,0.12)'; rr(ctx, 2.5*TS, 4.1*TS, 25*TS, 10.6*TS, 14); ctx.fill();
@@ -3585,7 +3672,7 @@ function simulatePlots(nowMs = Date.now()){
 
 // Vẽ Ruộng Trồng 4 Giai Đoạn Sinh Trưởng (Emoji phóng to theo tiến độ + trạng thái đặc biệt)
 function drawPlots(){
-  if(G.map!=='home' && G.map!=='farm') return;
+  if(G.map!=='home') return;
   const t=Date.now()/1000;
   const nowMs=Date.now();
   G.plots.forEach(p=>{
@@ -3840,17 +3927,17 @@ function togglePetRoam(uid){
     notify('📦 Đã thu Thú Bảo về Chuồng.');
   } else {
     if(G.roamPetUids.length >= 5){
-      notify('🏡 Sân nông trại chỉ thả được tối đa 5 Thú Bảo cùng lúc!');
+      notify('🏡 Trong nhà chỉ thả được tối đa 5 Thú Bảo cùng lúc!');
       return;
     }
     G.roamPetUids.push(uid);
-    notify('🏡 Đã thả Thú Bảo chạy chơi quanh sân nông trại!');
+    notify('🏡 Đã thả Thú Bảo chạy chơi tự do trong nhà!');
   }
   syncFarmRoamPets();
   saveGame(true);
 }
 function updateFarmRoamPets(dt){
-  if(G.map !== 'farm') return;
+  if(G.map !== 'home') return;
   if(!Array.isArray(farmRoamPets) || farmRoamPets.length !== (G.roamPetUids || []).length){
     syncFarmRoamPets();
   }
@@ -3875,7 +3962,7 @@ function updateFarmRoamPets(dt){
   });
 }
 function drawFarmRoamPets(){
-  if(G.map !== 'farm' || !Array.isArray(farmRoamPets) || farmRoamPets.length === 0) return;
+  if(G.map !== 'home' || !Array.isArray(farmRoamPets) || farmRoamPets.length === 0) return;
   const t = Date.now() / 1000;
   farmRoamPets.forEach((rp, idx) => {
     const p = rp.petRef;
@@ -4449,6 +4536,9 @@ function drawMinimap(){
   if(G.map==='farm'){
     mmCtx.fillStyle='#ca8a04'; mmCtx.fillRect(2*tW,2*tH,4*tW,2.5*tH);
     mmCtx.fillStyle='#0284c7'; mmCtx.beginPath(); mmCtx.ellipse(4*tW,12.5*tH,2*tW,1.3*tH,0,0,Math.PI*2); mmCtx.fill();
+  }
+  if(G.map==='home'){
+    mmCtx.fillStyle='#ea580c'; mmCtx.fillRect(2*tW,3*tH,4*tW,2.3*tH);
     mmCtx.fillStyle='#d97706'; mmCtx.fillRect(19*tW,4*tH,6*tW,7*tH);
     G.plots.forEach(p=>{ mmCtx.fillStyle=!p.unlocked?'#334155':(p.crop?(isPlotReadyForHarvest(p)?'#facc15':'#4ade80'):'#78350f'); mmCtx.fillRect(p.tx*tW,p.ty*tH,tW-0.5,tH-0.5); });
   }
@@ -4489,12 +4579,19 @@ function getNearbyContext(){
     return { type:'portal', target:bestPt, icon:'🚪', label:'QUA CỔNG', badge:bestPt.label, bg:'linear-gradient(135deg,#7c3aed,#4c1d95)', border:'#c4b5fd', pulse:true };
   }
 
-  // 2. Trong Nông Trại Trung Tâm: Nhà (Bếp trong nhà), Chuồng Trại & Ô đất 5x5
+  // 2. Sân Nông Trại: đứng trước cửa Nhà bấm vào map Trong Nhà
   if(G.map === 'farm'){
-    if(P.tx >= 2 && P.tx <= 6 && P.ty >= 2 && P.ty <= 5){
-      return { type:'cook', icon:'🍳', label:'VÀO BẾP', badge:'🏡 Nhà Của Bạn · Bếp Trong Nhà', bg:'linear-gradient(135deg,#ea580c,#9a3412)', border:'#fdba74', pulse:true };
+    if(P.tx >= 2 && P.tx <= 6 && P.ty >= 2 && P.ty <= 6){
+      return { type:'enter_home', icon:'🚪', label:'VÀO NHÀ', badge:'🏡 Nhà Của Bạn · Bấm vào trong nhà', bg:'linear-gradient(135deg,#15803d,#14532d)', border:'#86efac', pulse:true };
     }
-    if(P.tx >= 19 && P.tx <= 25 && P.ty >= 4 && P.ty <= 11){
+  }
+
+  // 2b. Trong Map Nhà: Khu Bếp Nấu vật lý, Chuồng Trại & Ô đất 5x5
+  if(G.map === 'home'){
+    if(isPlayerNearKitchen()){
+      return { type:'cook', icon:'🍳', label:'NẤU ĂN', badge:'🍳 Khu Bếp Nấu Trong Nhà', bg:'linear-gradient(135deg,#ea580c,#9a3412)', border:'#fdba74', pulse:true };
+    }
+    if(P.tx >= 18 && P.tx <= 26 && P.ty >= 3 && P.ty <= 12){
       return { type:'livestock', icon:'🐄', label:'CHUỒNG TRẠI', badge:'🐄 Chuồng Trại Chăn Nuôi', bg:'linear-gradient(135deg,#d97706,#92400e)', border:'#fcd34d', pulse:true };
     }
 
@@ -4731,7 +4828,7 @@ function update(now){
   simulatePlots(nowMs);
   if(typeof simulateLivestock === 'function') simulateLivestock(nowMs);
   if(typeof simulateKitchen === 'function') simulateKitchen(nowMs);
-  if(G.map === 'farm' && typeof updateFarmRoamPets === 'function') updateFarmRoamPets(dt);
+  if(G.map === 'home' && typeof updateFarmRoamPets === 'function') updateFarmRoamPets(dt);
 }
 
 let zoneBanner = { title:'', t:0, dur:1.8 };
@@ -4746,7 +4843,7 @@ function enterMapZone(toMap, spawnTx = 14, spawnTy = 8){
   const hudZ = document.getElementById('hud-zone'); if(hudZ) hudZ.textContent = MAPS[G.map].name;
   ensureForageSpawns(Date.now());
   spawnWildPetsForMap(G.map);
-  if(toMap === 'farm' && typeof syncFarmRoamPets === 'function') syncFarmRoamPets();
+  if(toMap === 'home' && typeof syncFarmRoamPets === 'function') syncFarmRoamPets();
   if(typeof advanceTutorial === 'function') advanceTutorial('enter_map', { map: toMap });
   notify(`🚪 Bước vào ${MAPS[G.map].name}`);
   saveGame(true);
@@ -4766,11 +4863,16 @@ function interact(){
   if(ctxInfo.type === 'portal'){
     const pt = ctxInfo.target;
     let sx = 14, sy = 8;
-    if(pt.tx <= 2) sx = 26;
+    if(pt.spawnTx !== undefined && pt.spawnTy !== undefined){ sx = pt.spawnTx; sy = pt.spawnTy; }
+    else if(pt.tx <= 2) sx = 26;
     else if(pt.tx >= 27) sx = 3;
     else if(pt.ty <= 2) sy = 13;
     else if(pt.ty >= 14) sy = 3;
     enterMapZone(pt.to, sx, sy);
+    return;
+  }
+  if(ctxInfo.type === 'enter_home'){
+    enterMapZone('home', 4, 13);
     return;
   }
   if(ctxInfo.type === 'cook'){
@@ -5394,7 +5496,7 @@ function isHelperActive(nowMs = Date.now()){
   return !!G.kitchen.helperPermanent || (G.kitchen.helperUntil || 0) > nowMs;
 }
 function isPlayerNearKitchen(){
-  return G.map === 'farm' && Math.hypot(P.tx - 4, P.ty - 4) <= 5.5;
+  return G.map === 'home' && Math.hypot(P.tx - 4, P.ty - 4.5) <= 4.5;
 }
 function checkRecipeIngredients(recipeId){
   const r = RECIPES[recipeId];
@@ -7162,7 +7264,7 @@ function migrateLegacySave(raw){
     khoai: 'khoai_lang', dua: 'dua_hau', sen: 'sen_co', ancient_lotus: 'sen_co',
     seed_khoai: 'seed_khoai_lang', seed_dua: 'seed_dua_hau', seed_ancient_lotus: 'seed_sen_co'
   };
-  if(out.map === 'home' || !MAPS[out.map]) out.map = 'farm';
+  if(!out.map || !MAPS[out.map]) out.map = 'farm';
   if(Array.isArray(out.visitedMaps)){
     out.visitedMaps = [...new Set(out.visitedMaps.map(m => m === 'home' ? 'farm' : m).filter(m => MAPS[m]))];
   } else {
@@ -9800,6 +9902,12 @@ function executeFinalTradeSwap(){
 // UI RENDERING
 function openMenu(id){
   if(!FEATURE_PK_TRADE_ENABLED && (id === 'trade' || id === 'pvp-invite' || id === 'pk-prep')) return;
+  if(id === 'cook'){
+    if(G.map !== 'home' || !isPlayerNearKitchen()){
+      notify('🍳 Hãy vào trong Nhà và đi lại gần khu Bếp Nấu để nấu ăn nghen Út!');
+      return false;
+    }
+  }
   if(id === 'shop'){
     if(G.map !== 'market'){
       notify('🏪 Chỉ mua bán & giao đơn được tại Chợ Miền Tây! Mở 🗺️ Bản Đồ để coi đường đi Chợ.');
@@ -9852,7 +9960,7 @@ function closeAllMenus(keepTrade = false){
 
 let selectedWorldMapZone = null;
 function openWorldMap(){
-  selectedWorldMapZone = G.map;
+  selectedWorldMapZone = G.map === 'home' ? 'farm' : G.map;
   if(typeof advanceTutorial === 'function') advanceTutorial('open_worldmap');
   openMenu('worldmap');
 }
@@ -9864,7 +9972,8 @@ function renderWorldMap(){
   const box = document.getElementById('worldmap-content');
   if(!box) return;
   const visited = Array.isArray(G.visitedMaps) ? G.visitedMaps : ['farm'];
-  const sel = selectedWorldMapZone || G.map || 'farm';
+  const mapForRing = G.map === 'home' ? 'farm' : G.map;
+  const sel = selectedWorldMapZone || mapForRing || 'farm';
   const cx = 166, cy = 178;
   const coords = {
     farm:        { x: 166, y: 178 },
@@ -9890,7 +9999,7 @@ function renderWorldMap(){
   ['farm', ...WORLD_RING_ORDER].forEach(zId => {
     const pos = coords[zId];
     const isVis = visited.includes(zId);
-    const isCur = G.map === zId;
+    const isCur = mapForRing === zId;
     const isSel = sel === zId;
     const meta = WORLD_ZONE_META[zId] || { icon:'🗺️' };
     const mInfo = MAPS[zId];
@@ -9922,7 +10031,7 @@ function renderWorldMap(){
     <div style="margin-top:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.35);border-radius:12px;padding:10px 12px;font-size:11.5px;display:flex;flex-direction:column;gap:4px">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b style="color:#fde047;font-size:13px">${selVisited ? selInfo.name : '❓ Vùng Chưa Khám Phá'}</b>
-        ${G.map===sel?'<span style="color:#38bdf8;font-size:10.5px;font-weight:800">📍 Đang ở đây</span>':''}
+        ${mapForRing===sel?`<span style="color:#38bdf8;font-size:10.5px;font-weight:800">${G.map==='home'?'🏡 Đang ở Trong Nhà':'📍 Đang ở đây'}</span>`:''}
       </div>
       ${selVisited ? `
         <div>🚪 <b>Cổng nối:</b> ${neighbors}</div>
@@ -12145,14 +12254,14 @@ setInterval(()=>{ if(!isGameInputLocked) saveGame(true); }, 30000);
 
 // HỆ THỐNG HƯỚNG DẪN TÂN THỦ 8 BƯỚC (MỤC 14)
 const TUTORIAL_STEPS = [
-  { id:'tour_farm',       title:'Bước 1/8 · Làm quen Nông Trại',        desc:'Đi dạo 1 vòng Nông Trại (coi ruộng, ao cá, chuồng, bếp)',       reward:2000 },
-  { id:'buy_seed',        title:'Bước 2/8 · Ra Chợ mua hạt giống',     desc:'Đi cổng phải sang Chợ Miền Tây -> Gian Hạt Giống mua 1 gói Rau Muống', reward:2000 },
-  { id:'plant_4',         title:'Bước 3/8 · Gieo 4 ô rau màu',         desc:'Về Nông Trại, mở gói hạt trong Túi và gieo đủ 4 ô đất',         reward:2000 },
-  { id:'water_plot',      title:'Bước 4/8 · Tưới nước cho cây',        desc:'Bấm vào ô rau chọn Tưới Nước (25 phút nữa thu hoạch được)',      reward:2000 },
-  { id:'catch_fish',      title:'Bước 5/8 · Thử sức Câu Cá bờ ao',     desc:'Ra Ao Cá góc trái nông trại câu 1 con cá (đã tặng 5 phần trùn)',  reward:2000 },
-  { id:'worldmap_fields', title:'Bước 6/8 · Coi Bản Đồ & sang Ruộng Hoang', desc:'Bấm 🗺️ Bản Đồ xem vòng tròn 8 vùng, rồi đi cổng lên Ruộng Bỏ Hoang', reward:2000 },
-  { id:'battle_wild',     title:'Bước 7/8 · Giao đấu Thú Hoang',       desc:'Đụng thú hoang chiến đấu & quăng nơm (đã tặng 3 Nơm Thường)',    reward:2000 },
-  { id:'harvest_sell',    title:'Bước 8/8 · Thu hoạch & bán tại Chợ',  desc:'Thu hoạch rau chín ở Nông Trại rồi đem sang Chợ bán kiếm tiền', reward:2000 }
+  { id:'tour_farm',       title:'Bước 1/8 · Dạo sân Nông Trại',          desc:'Đi dạo 1 vòng sân Nông Trại (coi căn nhà, ao cá, các cổng 8 vùng)',             reward:2000 },
+  { id:'buy_seed',        title:'Bước 2/8 · Ra Chợ mua hạt giống',       desc:'Đi cổng phải sang Chợ Miền Tây -> Gian Hạt Giống mua 1 gói Rau Muống',           reward:2000 },
+  { id:'plant_4',         title:'Bước 3/8 · Vào nhà trồng 4 ô rau',      desc:'Về sân Nông Trại, bấm cửa Nhà vào trong nhà, mở gói hạt và gieo đủ 4 ô đất',    reward:2000 },
+  { id:'water_plot',      title:'Bước 4/8 · Tưới nước cho cây',          desc:'Trong nhà, bấm vào ô rau chọn Tưới Nước (25 phút nữa thu hoạch được)',          reward:2000 },
+  { id:'catch_fish',      title:'Bước 5/8 · Ra ao câu cá lúc chờ',       desc:'Đi ra cửa về sân Nông Trại, ra Ao Cá góc trái câu 1 con cá (đã tặng 5 phần trùn)', reward:2000 },
+  { id:'worldmap_fields', title:'Bước 6/8 · Coi Bản Đồ & sang Ruộng Hoang', desc:'Bấm 🗺️ Bản Đồ xem vòng tròn 8 vùng, rồi đi cổng trên lên Ruộng Bỏ Hoang',       reward:2000 },
+  { id:'battle_wild',     title:'Bước 7/8 · Đánh trận đầu với Thú Hoang',desc:'Đụng thú hoang chiến đấu & quăng nơm (đã tặng 3 Nơm Thường)',                  reward:2000 },
+  { id:'harvest_sell',    title:'Bước 8/8 · Thu hoạch đem Chợ bán',      desc:'Vào nhà thu hoạch rau chín rồi đem sang Chợ Miền Tây bán kiếm tiền',             reward:2000 }
 ];
 
 function defaultTutorialObj(){
@@ -12285,27 +12394,36 @@ function getTutorialTargetCoords(){
   const tut = ensureTutorialState();
   if(tut.done || tut.skipped) return null;
   const s = tut.step;
-  if(s === 0) return { tx:12, ty:7 };
+  if(s === 0) return G.map === 'home' ? { tx:4, ty:15 } : { tx:10, ty:8 };
   if(s === 1){
-    if(G.map === 'farm') return { tx:27, ty:8 };
-    if(G.map === 'market') return { tx:5, ty:5 };
-    return { tx:14, ty:8 };
+    if(G.map === 'home') return { tx:4, ty:15 };
+    if(G.map === 'farm') return { tx:28, ty:11 };
+    if(G.map === 'market') return { tx:5, ty:7 };
+    return { tx:14, ty:15 };
   }
   if(s === 2 || s === 3){
-    if(G.map !== 'farm') return { tx:14, ty:8 };
-    const pl = (G.plots || []).find(pl => pl && pl.unlocked && (s === 2 ? !pl.crop : !!pl.crop));
-    return pl ? { tx:pl.tx, ty:pl.ty } : { tx:11, ty:6 };
+    if(G.map === 'farm') return { tx:4, ty:4 };
+    if(G.map === 'home'){
+      const pl = (G.plots || []).find(pl => pl && pl.unlocked && (s === 2 ? !pl.crop : !!pl.crop));
+      return pl ? { tx:pl.tx, ty:pl.ty } : { tx:11, ty:6 };
+    }
+    return { tx:14, ty:15 };
   }
-  if(s === 4) return G.map === 'farm' ? { tx:4, ty:12 } : { tx:14, ty:8 };
-  if(s === 5) return G.map === 'farm' ? { tx:14, ty:2 } : null;
+  if(s === 4) return G.map === 'home' ? { tx:4, ty:15 } : (G.map === 'farm' ? { tx:4, ty:12 } : { tx:14, ty:15 });
+  if(s === 5) return G.map === 'home' ? { tx:4, ty:15 } : (G.map === 'farm' ? { tx:14, ty:1 } : null);
   if(s === 6){
     const wp = wildPets.find(w => w && w.alive);
     if(wp) return { tx:wp.px/TS, ty:wp.py/TS };
-    return G.map === 'farm' ? { tx:14, ty:2 } : null;
+    return G.map === 'home' ? { tx:4, ty:15 } : (G.map === 'farm' ? { tx:14, ty:1 } : null);
   }
   if(s === 7){
-    if(!tut.progress.harvested) return G.map === 'farm' ? { tx:11, ty:6 } : { tx:14, ty:8 };
-    return G.map === 'market' ? { tx:22, ty:12 } : { tx:27, ty:8 };
+    if(!tut.progress.harvested){
+      if(G.map === 'home') return { tx:11, ty:6 };
+      if(G.map === 'farm') return { tx:4, ty:4 };
+      return { tx:14, ty:15 };
+    }
+    if(G.map === 'home') return { tx:4, ty:15 };
+    return G.map === 'market' ? { tx:7, ty:13 } : { tx:28, ty:11 };
   }
   return null;
 }
@@ -12340,8 +12458,8 @@ function render(){
   drawTiles();
   drawPlots();
 
-  // Vẽ viền sáng mục tiêu quanh ô đất đang đứng gần (giúp Mobile dùng Joystick biết rõ đang chọn ô nào)
-  if(G.map === 'farm' && !battle.active){
+  // Vẽ viền sáng mục tiêu quanh ô đất đang đứng gần (trong map Nhà)
+  if(G.map === 'home' && !battle.active){
     const nearCtx = getNearbyContext();
     if(nearCtx.targetPlot){
       const tp = nearCtx.targetPlot;
@@ -12359,7 +12477,7 @@ function render(){
   if(typeof drawForageNode === 'function') drawForageNode();
   if(typeof drawTutorialArrow === 'function') drawTutorialArrow();
   drawWildPets();
-  if(G.map === 'farm' && typeof drawFarmRoamPets === 'function') drawFarmRoamPets();
+  if(G.map === 'home' && typeof drawFarmRoamPets === 'function') drawFarmRoamPets();
   if(P.marker){
     ctx.strokeStyle='#facc15'; ctx.lineWidth=2;
     ctx.beginPath(); ctx.arc(P.marker.px+TS/2,P.marker.py+TS/2,10,0,Math.PI*2); ctx.stroke();
