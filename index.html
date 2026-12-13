@@ -1090,7 +1090,7 @@
 </div>
 
 <!-- THANH HƯỚNG DẪN TÂN THỦ 8 BƯỚC (KHÔNG CHE HUD / MODAL) -->
-<div id="tutorial-bar" class="glass" style="display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:480px;max-width:94vw;z-index:28;padding:8px 12px;border-radius:14px;border:1.5px solid rgba(250,204,21,0.65);background:rgba(15,23,42,0.92);box-shadow:0 8px 24px rgba(0,0,0,0.65);align-items:center;justify-content:space-between;gap:10px">
+<div id="tutorial-bar" class="glass" style="display:none;position:fixed;bottom:44px;left:50%;transform:translateX(-50%);width:480px;max-width:94vw;z-index:34;padding:8px 12px;border-radius:14px;border:1.5px solid rgba(250,204,21,0.65);background:rgba(15,23,42,0.92);box-shadow:0 8px 24px rgba(0,0,0,0.65);align-items:center;justify-content:space-between;gap:10px">
   <div style="flex:1;min-width:0">
     <div id="tut-step-title" style="font-size:11.5px;font-weight:900;color:#fde047">🧭 Hướng dẫn (1/8) · Thưởng +2.000đ</div>
     <div id="tut-step-desc" style="font-size:11px;color:#e2e8f0;margin-top:2px">Đi dạo quanh Nông Trại...</div>
@@ -6348,6 +6348,7 @@ function loadGame(){
       }
       updateHUD();
       updateSeasonVisuals();
+      if(typeof renderTutorialBar === 'function') renderTutorialBar();
       if(appliedSource === 'cloud'){
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
@@ -6662,6 +6663,7 @@ async function handleAuthSubmit(){
       notify(`🎉 Chào mừng [${username}]! Tài khoản đã được lưu lên đám mây Firebase!`);
       userEl.value = ''; passEl.value = '';
       renderAccountModal();
+      if(typeof renderTutorialBar === 'function') renderTutorialBar();
     } else {
       // ĐĂNG NHẬP TÀI KHOẢN ONLINE TỪ GOOGLE FIREBASE (CÓ FALLBACK OFFLINE TRÊN MÁY)
       const authRes = await firebaseAuthRestCall('signin', username, password, 5000);
@@ -6719,6 +6721,7 @@ async function handleAuthSubmit(){
         notify(`👑 Chào mừng [${username}]! Đã đồng bộ dữ liệu từ Server Online!`);
         userEl.value = ''; passEl.value = '';
         renderAccountModal();
+        if(typeof renderTutorialBar === 'function') renderTutorialBar();
       } else if(!authRes){
         // Mất mạng / timeout -> thử đăng nhập offline bằng tài khoản đã lưu trên máy
         const localAcc = db[username];
@@ -6864,8 +6867,12 @@ async function handleLogout(){
     localStorage.removeItem(CURRENT_USER_KEY);
     localStorage.removeItem(CURRENT_PASS_KEY);
     localStorage.removeItem(CURRENT_TOKEN_KEY);
+    localStorage.removeItem(SAVE_KEY);
+    lastLocalSavedHash = null;
     lastCloudSyncedHash = null;
     lastCloudSyncTime = 0;
+    resetToDefaultGameState();
+    if(typeof renderTutorialBar === 'function') renderTutorialBar();
     notify('👋 Đã đăng xuất! Bạn đang ở chế độ Chơi Khách.');
     renderAccountModal();
   }
@@ -8785,7 +8792,7 @@ function renderDailyHubModal(){
       <div style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center">
         <div>
           <div style="font-size:12.5px;font-weight:800;color:#7dd3fc">📜 Nhiệm Vụ Ngày (${G.daily.date})</div>
-          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Hoàn thành cả 3 nhiệm vụ để nhận thêm <b>200 Vàng 🪙</b></div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px">Hoàn thành cả 3 nhiệm vụ để nhận thêm <b>${DAILY_ALL_DONE_BONUS_GOLD.toLocaleString('vi-VN')}đ 🪙</b></div>
         </div>
         <div style="font-size:12px;font-weight:900;color:${allDone ? '#4ade80' : '#fde047'}">${doneCount}/3</div>
       </div>
