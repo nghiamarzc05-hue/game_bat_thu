@@ -1321,8 +1321,8 @@ const CROP_DEFS = {
   ngo_ri:     { id:'ngo_ri',     name:'Ngò Rí',     group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🌿', icon:getItemIcon('ngo_ri') },
   hung_que:   { id:'hung_que',   name:'Húng Quế',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🌿', icon:getItemIcon('hung_que') },
   dua_leo:    { id:'dua_leo',    name:'Dưa Leo',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🥒', icon:getItemIcon('dua_leo') },
-  dua_hau:    { id:'dua_hau',    name:'Dưa Hấu',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🍉', icon:getItemIcon('dua_hau') },
-  dua_gang:   { id:'dua_gang',   name:'Dưa Gang',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:5000,  amt:1, time:2400, treeEmoji:'🍈', icon:getItemIcon('dua_gang') },
+  dua_hau:    { id:'dua_hau',    name:'Dưa Hấu',    group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:8000,  amt:1, time:5400, treeEmoji:'🍉', icon:getItemIcon('dua_hau') },
+  dua_gang:   { id:'dua_gang',   name:'Dưa Gang',   group:'veg',  groupName:'Rau màu',    isPack:true,  packPrice:10000, seedPrice:0,     sell:8000,  amt:1, time:5400, treeEmoji:'🍈', icon:getItemIcon('dua_gang') },
   chuoi:      { id:'chuoi',      name:'Chuối',      group:'veg',  groupName:'Rau màu',    isPack:false, packPrice:0,     seedPrice:5000,  sell:5000,  amt:4, time:14400, flowerTime:9000, flowerSell:5000, isBanana:true, yieldId:'chuoi_buong', treeEmoji:'🌴', icon:getItemIcon('chuoi'), note:'2,5h thu Bắp chuối (5.000) + 4h thu Buồng chuối 4 phần (20.000)' },
 
   // 2.3 Cây ăn trái (7) - thu 3 lần rồi tàn
@@ -2941,10 +2941,16 @@ function drawBiomeProps(t){
     });
 
     // Sân Thả Thú Bảo (tx=9..18, ty=11..13)
-    ctx.strokeStyle='rgba(167,139,250,0.4)'; ctx.setLineDash([4,4]);
+    ctx.fillStyle='rgba(76,29,149,0.12)'; rr(ctx, 9*TS, 11*TS, 9*TS, 2.8*TS, 10); ctx.fill();
+    ctx.strokeStyle='rgba(196,181,253,0.65)'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);
     rr(ctx, 9*TS, 11*TS, 9*TS, 2.8*TS, 10); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle='rgba(196,181,253,0.75)'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('🐾 Sân Thú Bảo', 13.5*TS, 13.6*TS);
+    ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+    const sanW = Math.ceil(ctx.measureText('🐾 Sân Thú Bảo').width) + 18;
+    const sanX = 13.5*TS - sanW/2, sanY = 13.05*TS;
+    ctx.fillStyle='rgba(15,23,42,0.88)'; rr(ctx, sanX, sanY, sanW, 18, 7); ctx.fill();
+    ctx.strokeStyle='rgba(196,181,253,0.85)'; ctx.lineWidth=1; rr(ctx, sanX, sanY, sanW, 18, 7); ctx.stroke();
+    ctx.fillStyle='#f5f3ff';
+    ctx.fillText('🐾 Sân Thú Bảo', 13.5*TS, sanY + 12.5);
 
     // 5. Rặng Dừa Bến Tre quanh nông trại
     drawCoconutTree(6.3*TS, 5.2*TS, t, 0.9);
@@ -3708,28 +3714,28 @@ function drawPortals(){
       const px = cx + Math.sin(t*4+i*3)*8;
       ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(px,py,1.5,0,Math.PI*2); ctx.fill();
     }
-    // Biển tên cổng nổi khối (kẹp trong khung nhìn & 0..CW, cổng trên cùng né thanh HUD trên)
+    // Biển tên cổng nổi khối (kẹp trong khung nhìn & 0..CW, chừa lề cho emoji + né thanh HUD trên)
     ctx.font='bold 9px sans-serif';
-    const tw=ctx.measureText(pt.label).width+14;
+    const tw=Math.ceil(ctx.measureText(pt.label).width)+22;
     const effZoom = cam.zoom || 1;
     const visW = VIEW_W / effZoom;
     const visH = VIEW_H / effZoom;
     const isPortrait = VIEW_H > VIEW_W;
     const topSafeY = cam.y + (isPortrait ? 92 : 56) / effZoom;
-    let minX = 8, maxX = CW - tw - 8;
+    let minX = 14, maxX = CW - tw - 14;
     if(cx >= cam.x - 16 && cx <= cam.x + visW + 16){
-      const vMinX = Math.max(8, cam.x + 8);
-      const vMaxX = Math.min(CW - tw - 8, cam.x + visW - tw - 8);
+      const vMinX = Math.max(14, cam.x + 14);
+      const vMaxX = Math.min(CW - tw - 14, cam.x + visW - tw - 14);
       if(vMinX <= vMaxX){ minX = vMinX; maxX = vMaxX; }
     }
     const pillX = Math.max(minX, Math.min(maxX, cx - tw/2));
-    let pillY = pt.ty <= 2 ? Math.min(CH - 22, cy + 20) : Math.max(8, cy - 32);
+    let pillY = pt.ty <= 2 ? Math.min(CH - 24, cy + 20) : Math.max(8, cy - 32);
     if(pt.ty <= 2 && cy >= cam.y - 24 && cy <= cam.y + visH){
-      pillY = Math.min(CH - 22, Math.max(pillY, topSafeY));
+      pillY = Math.min(CH - 24, Math.max(pillY, topSafeY));
     }
-    ctx.fillStyle='rgba(15,23,42,.9)'; rr(ctx,pillX,pillY,tw,16,6); ctx.fill();
-    ctx.strokeStyle='rgba(165,180,252,.55)'; ctx.lineWidth=1; rr(ctx,pillX,pillY,tw,16,6); ctx.stroke();
-    ctx.fillStyle='#fef08a'; ctx.textAlign='center'; ctx.fillText(pt.label,pillX+tw/2,pillY+11);
+    ctx.fillStyle='rgba(15,23,42,.9)'; rr(ctx,pillX,pillY,tw,18,7); ctx.fill();
+    ctx.strokeStyle='rgba(165,180,252,.55)'; ctx.lineWidth=1; rr(ctx,pillX,pillY,tw,18,7); ctx.stroke();
+    ctx.fillStyle='#fef08a'; ctx.textAlign='center'; ctx.fillText(pt.label,pillX+tw/2,pillY+12.5);
   });
 }
 
@@ -5653,6 +5659,11 @@ function ensureDailyOrders(nowDate = new Date()){
   const todayKey = getLocalDateKey(nowDate);
   const hasInflatedLegacy = G.orders && Array.isArray(G.orders.list) && G.orders.list.some(o => (o.rewardGold || 0) > 240000);
   if(G.orders && G.orders.date === todayKey && Array.isArray(G.orders.list) && G.orders.list.length > 0 && !hasInflatedLegacy){
+    G.orders.list.forEach(o => {
+      if(o && !o.delivered && (o.itemId === 'dua_hau' || o.itemId === 'dua_gang')){
+        o.rewardGold = Math.max(2000, Math.round((getOrderBaseItemValue(o.itemId) * o.qty * 1.5) / 1000) * 1000);
+      }
+    });
     return G.orders;
   }
   const list = [];
@@ -6443,6 +6454,7 @@ function loadGame(){
 function resetSaveGame(){
   if(confirm('⚠️ Bạn có chắc muốn XÓA DỮ LIỆU trên máy này và chơi lại từ đầu không?')){
     isGameInputLocked = true;
+    resetToDefaultGameState();
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem(CURRENT_USER_KEY);
     localStorage.removeItem(CURRENT_PASS_KEY);
@@ -9846,12 +9858,18 @@ function renderWorldMap(){
   if(!box) return;
   const visited = Array.isArray(G.visitedMaps) ? G.visitedMaps : ['farm'];
   const sel = selectedWorldMapZone || G.map || 'farm';
-  const cx = 165, cy = 148, r = 98;
-  const coords = { farm: { x: cx, y: cy } };
-  WORLD_RING_ORDER.forEach((zId, i) => {
-    const ang = -Math.PI/2 + (i * 2 * Math.PI / WORLD_RING_ORDER.length);
-    coords[zId] = { x: Math.round(cx + r * Math.cos(ang)), y: Math.round(cy + r * Math.sin(ang)) };
-  });
+  const cx = 166, cy = 178;
+  const coords = {
+    farm:        { x: 166, y: 178 },
+    fields:      { x: 166, y: 28 },
+    meadow:      { x: 274, y: 86 },
+    mist_forest: { x: 282, y: 178 },
+    market:      { x: 274, y: 270 },
+    sea:         { x: 166, y: 328 },
+    lake:        { x: 58,  y: 270 },
+    mines:       { x: 50,  y: 178 },
+    mountain:    { x: 58,  y: 86 }
+  };
 
   let svgLines = '';
   for(let i = 0; i < WORLD_RING_ORDER.length; i++){
@@ -9873,10 +9891,10 @@ function renderWorldMap(){
     const bg = isCur ? 'linear-gradient(135deg,#0284c7,#0369a1)' : (isVis ? 'rgba(30,41,59,0.95)' : 'rgba(15,23,42,0.75)');
     const bdr = isSel ? '#fde047' : (isCur ? '#38bdf8' : (isVis ? 'rgba(148,163,184,0.5)' : 'rgba(100,116,139,0.35)'));
     nodesHtml += `
-      <button onclick="selectWorldMapZone('${zId}')" style="position:absolute;left:${pos.x - 46}px;top:${pos.y - 21}px;width:92px;min-height:42px;border-radius:11px;border:1.8px solid ${bdr};background:${bg};color:${isVis?'#f8fafc':'#64748b'};font-size:9px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-shadow:0 4px 12px rgba(0,0,0,0.45)">
+      <button onclick="selectWorldMapZone('${zId}')" style="position:absolute;left:${pos.x - 45}px;top:${pos.y - 21}px;width:90px;min-height:42px;border-radius:11px;border:1.8px solid ${bdr};background:${bg};color:${isVis?'#f8fafc':'#64748b'};font-size:8.8px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 3px;box-shadow:0 4px 12px rgba(0,0,0,0.45)">
         ${isCur?`<span style="position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:#fde047;border:2px solid #0f172a;box-shadow:0 0 8px #fde047;animation:breathe 1.2s infinite"></span>`:''}
-        <span style="font-size:15px">${isVis ? meta.icon : '❓'}</span>
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:88px">${shortName}</span>
+        <span style="font-size:14px">${isVis ? meta.icon : '❓'}</span>
+        <span style="white-space:nowrap;line-height:1.15">${shortName}</span>
       </button>`;
   });
 
@@ -9890,8 +9908,8 @@ function renderWorldMap(){
     <div style="font-size:11px;color:#cbd5e1;text-align:center;margin-bottom:6px">
       Vòng tròn 8 vùng đất quanh 🏡 Nông Trại · Chỉ xem đường đi, không dịch chuyển nhanh.
     </div>
-    <div style="position:relative;width:330px;height:296px;min-height:296px;flex-shrink:0;margin:0 auto;max-width:100%;overflow:hidden;background:radial-gradient(circle,rgba(14,116,144,0.22),rgba(15,23,42,0.85));border:1px solid rgba(56,189,248,0.25);border-radius:16px">
-      <svg width="330" height="296" viewBox="0 0 330 296" style="position:absolute;inset:0;width:100%;height:100%">${svgLines}</svg>
+    <div style="position:relative;width:332px;height:356px;min-height:356px;flex-shrink:0;margin:0 auto;max-width:100%;overflow:hidden;background:radial-gradient(circle,rgba(14,116,144,0.22),rgba(15,23,42,0.85));border:1px solid rgba(56,189,248,0.25);border-radius:16px">
+      <svg width="332" height="356" viewBox="0 0 332 356" style="position:absolute;inset:0;width:100%;height:100%">${svgLines}</svg>
       ${nodesHtml}
     </div>
     <div style="margin-top:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.35);border-radius:12px;padding:10px 12px;font-size:11.5px;display:flex;flex-direction:column;gap:4px">
@@ -11268,6 +11286,7 @@ function renderFishingModal(){
       <span>⚡ Cắn Nhanh: <b style="color:#38bdf8">${stats.canNhanh>=0?'+':''}${stats.canNhanh}%</b></span>
       <span>🐋 Cá To: <b style="color:#fde047">${stats.caTo>=0?'+':''}${stats.caTo}%</b></span>
     </div>
+    <div style="margin-top:6px;font-size:11px;color:#fde047;background:rgba(234,179,8,.12);border:1px solid rgba(250,204,21,.25);padding:5px 9px;border-radius:8px">🪱 Mồi đang chọn: <b>${stats.bait.icon} ${stats.bait.name}</b> · <b style="color:${(G.inv[stats.bait.id]||0)>0?'#4ade80':'#f87171'}">Có: ${G.inv[stats.bait.id]||0}</b></div>
   </div>`;
 
   // Chọn 5 bộ phận lắp bộ
