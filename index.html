@@ -5938,7 +5938,7 @@ const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREB
 const SAVE_KEY = 'MIEN_TAY_RPG_SAVE_V1';
 const ACCOUNTS_DB_KEY = 'MIEN_TAY_RPG_ACCOUNTS_V1';
 const CURRENT_USER_KEY = 'MIEN_TAY_RPG_CURRENT_USER';
-const CURRENT_PASS_KEY = 'MIEN_TAY_RPG_CURRENT_PASS';
+const LEGACY_PASS_KEY = 'MIEN_TAY_RPG_CURRENT_PASS';
 const CURRENT_TOKEN_KEY = 'MIEN_TAY_RPG_CURRENT_TOKEN';
 const CLOUD_AUTO_SYNC_INTERVAL_MS = 180000;
 let currentAuthTab = 'login';
@@ -5989,8 +5989,29 @@ function computeSaveContentHash(saveObj){
   }
 }
 
+function scrubLegacyLocalPasswords(){
+  try {
+    localStorage.removeItem(LEGACY_PASS_KEY);
+    const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
+    if(!raw) return;
+    const db = JSON.parse(raw);
+    if(!db || typeof db !== 'object') return;
+    let changed = false;
+    Object.keys(db).forEach(k => {
+      if(db[k] && typeof db[k] === 'object' && 'password' in db[k]){
+        delete db[k].password;
+        changed = true;
+      }
+    });
+    if(changed){
+      localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
+    }
+  } catch(e){}
+}
+
 function getAllAccounts(){
   try {
+    scrubLegacyLocalPasswords();
     const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch(e) { return {}; }
@@ -6281,13 +6302,9 @@ async function firebaseAuthRestCall(mode, username, password, timeoutMs = 4000){
 }
 
 // Đồng bộ kép (cả Firebase Auth Cloud & Cloud Firestore)
-async function syncPlayerToFirebaseCloud(username, password, saveObj, idToken){
+async function syncPlayerToFirebaseCloud(username, saveObj, idToken){
   if(!isNavigatorOnline()) return false;
-  let token = idToken || localStorage.getItem(CURRENT_TOKEN_KEY);
-  if(!token && password){
-    const authData = await firebaseAuthRestCall('signin', username, password);
-    if(authData && authData.idToken) token = authData.idToken;
-  }
+  const token = idToken || localStorage.getItem(CURRENT_TOKEN_KEY);
   if(!token) return false;
   const okAuth = await firebaseAuthSaveProfile(token, username, saveObj);
   let okFs = false;
@@ -6312,14 +6329,14 @@ function saveGame(isAuto = false, options = {}){
     lastLocalSavedHash = curHash;
 
     const curUser = getCurrentUser();
-    const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
     const forceCloud = (!isAuto) || !!(options && options.forceCloud);
     let syncedCloudTriggered = false;
 
     if(curUser){
-      // Lưu bản sao local
+      // Lưu bản sao local (không lưu mật khẩu)
       const db = getAllAccounts();
-      if(!db[curUser]) db[curUser] = { password: curPass, createdAt: Date.now() };
+      if(!db[curUser]) db[curUser] = { createdAt: Date.now() };
+      delete db[curUser].password;
       db[curUser].gameData = saveData;
       db[curUser].lastSaved = Date.now();
       localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
@@ -6329,7 +6346,7 @@ function saveGame(isAuto = false, options = {}){
       const intervalReady = (Date.now() - lastCloudSyncTime >= CLOUD_AUTO_SYNC_INTERVAL_MS);
       if(isNavigatorOnline() && (forceCloud || (hasCloudDelta && intervalReady))){
         syncedCloudTriggered = true;
-        syncPlayerToFirebaseCloud(curUser, curPass, saveData).then(ok => {
+        syncPlayerToFirebaseCloud(curUser, saveData).then(ok => {
           if(ok){
             lastCloudSyncedHash = curHash;
             lastCloudSyncTime = Date.now();
@@ -6395,8 +6412,9 @@ function loadGame(){
   const initialSavedAt = G.savedAt || 0;
   const localSavedAt = (localData && Number.isFinite(Number(localData.savedAt))) ? Number(localData.savedAt) : 0;
 
+  scrubLegacyLocalPasswords();
   const curUser = getCurrentUser();
-  const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
+  const curToken = localStorage.getItem(CURRENT_TOKEN_KEY) || '';
 
   function finalizeInitialLoad(chosenData, sourceName){
     let appliedSource = sourceName;
@@ -6468,7 +6486,7 @@ function loadGame(){
     try { checkSeasonTransitionNotification(); } catch(_){}
   }
 
-  if(!curUser || !curPass || !isNavigatorOnline()){
+  if(!curUser || !curToken || !isNavigatorOnline()){
     finalizeInitialLoad(null, 'local');
     return loadedLocal;
   }
@@ -6478,8 +6496,7 @@ function loadGame(){
 
   const cloudPromise = (async () => {
     try {
-      const authRes = await firebaseAuthRestCall('signin', curUser, curPass, 4000);
-      const tok = authRes && authRes.idToken;
+      const tok = curToken;
       let cloudSave = null;
       if(Date.now() >= firestoreBlockedUntil){
         const fsDoc = await firestoreGetPlayerDoc(curUser, tok);
@@ -6560,7 +6577,7 @@ function resetSaveGame(){
     resetToDefaultGameState();
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem(CURRENT_USER_KEY);
-    localStorage.removeItem(CURRENT_PASS_KEY);
+    localStorage.removeItem(LEGACY_PASS_KEY);
     localStorage.removeItem(CURRENT_TOKEN_KEY);
     notify('🧹 Đã xóa dữ liệu máy, đang khởi động lại...');
     setTimeout(() => location.reload(), 250);
@@ -6746,7 +6763,7 @@ async function handleAuthSubmit(){
         try { applyGameSaveDataObj(currentSave); } catch(_){}
         localStorage.setItem(SAVE_KEY, JSON.stringify(currentSave));
       }
-      const synced = await syncPlayerToFirebaseCloud(username, password, currentSave, authRes.idToken);
+      const synced = await syncPlayerToFirebaseCloud(username, currentSave, authRes.idToken);
       const h = computeSaveContentHash(currentSave);
       lastLocalSavedHash = h;
       if(synced){
@@ -6754,10 +6771,10 @@ async function handleAuthSubmit(){
         lastCloudSyncTime = Date.now();
       }
 
-      db[username] = { password, createdAt: Date.now(), gameData: currentSave };
+      db[username] = { createdAt: Date.now(), gameData: currentSave };
       localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
       localStorage.setItem(CURRENT_USER_KEY, username);
-      localStorage.setItem(CURRENT_PASS_KEY, password);
+      localStorage.removeItem(LEGACY_PASS_KEY);
 
       msgEl.style.background = 'rgba(34,197,94,0.2)';
       msgEl.style.color = '#86efac';
@@ -6767,7 +6784,7 @@ async function handleAuthSubmit(){
       renderAccountModal();
       if(typeof renderTutorialBar === 'function') renderTutorialBar();
     } else {
-      // ĐĂNG NHẬP TÀI KHOẢN ONLINE TỪ GOOGLE FIREBASE (CÓ FALLBACK OFFLINE TRÊN MÁY)
+      // ĐĂNG NHẬP TÀI KHOẢN ONLINE TỪ GOOGLE FIREBASE
       const authRes = await firebaseAuthRestCall('signin', username, password, 5000);
       if(authRes && authRes.idToken){
         const tok = authRes.idToken;
@@ -6780,11 +6797,11 @@ async function handleAuthSubmit(){
         if(!cloudSave) cloudSave = await firebaseAuthLoadProfile(tok);
 
         localStorage.setItem(CURRENT_USER_KEY, username);
-        localStorage.setItem(CURRENT_PASS_KEY, password);
+        localStorage.removeItem(LEGACY_PASS_KEY);
 
         if(username === 'nyninuteo'){
           cloudSave = ensureAdminVipData(cloudSave || getGameSaveDataObj());
-          const okAdm = await syncPlayerToFirebaseCloud(username, password, cloudSave, tok);
+          const okAdm = await syncPlayerToFirebaseCloud(username, cloudSave, tok);
           if(okAdm){
             lastCloudSyncedHash = computeSaveContentHash(cloudSave);
             lastCloudSyncTime = Date.now();
@@ -6804,13 +6821,13 @@ async function handleAuthSubmit(){
             lastCloudSyncedHash = h;
             lastCloudSyncTime = Date.now();
             localStorage.setItem(SAVE_KEY, JSON.stringify(appliedObj));
-            db[username] = { password, createdAt: Date.now(), gameData: appliedObj };
+            db[username] = { createdAt: Date.now(), gameData: appliedObj };
             localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
           }
         } else {
           // Tài khoản mới chưa có save -> đẩy save hiện tại lên 1 lần
           const curSave = getGameSaveDataObj();
-          const okInit = await syncPlayerToFirebaseCloud(username, password, curSave, tok);
+          const okInit = await syncPlayerToFirebaseCloud(username, curSave, tok);
           if(okInit){
             lastCloudSyncedHash = computeSaveContentHash(curSave);
             lastCloudSyncTime = Date.now();
@@ -6825,29 +6842,10 @@ async function handleAuthSubmit(){
         renderAccountModal();
         if(typeof renderTutorialBar === 'function') renderTutorialBar();
       } else if(!authRes){
-        // Mất mạng / timeout -> thử đăng nhập offline bằng tài khoản đã lưu trên máy
-        const localAcc = db[username];
-        if(localAcc && localAcc.password === password){
-          localStorage.setItem(CURRENT_USER_KEY, username);
-          localStorage.setItem(CURRENT_PASS_KEY, password);
-          if(localAcc.gameData){
-            try {
-              applyGameSaveDataObj(localAcc.gameData);
-              localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
-              lastLocalSavedHash = computeSaveContentHash(getGameSaveDataObj());
-            } catch(_){}
-          }
-          msgEl.style.background = 'rgba(34,197,94,0.2)';
-          msgEl.style.color = '#86efac';
-          msgEl.textContent = '📴 Đang ngoại tuyến: đã đăng nhập bằng dữ liệu lưu trên máy!';
-          notify(`📴 Đã đăng nhập offline tài khoản [${username}]!`);
-          userEl.value = ''; passEl.value = '';
-          renderAccountModal();
-        } else {
-          msgEl.style.background = 'rgba(234,179,8,0.2)';
-          msgEl.style.color = '#fde047';
-          msgEl.textContent = '📴 Không có kết nối mạng — bạn vẫn có thể tiếp tục chơi offline bình thường!';
-        }
+        // Mất mạng / timeout -> không so mật khẩu plaintext trên máy
+        msgEl.style.background = 'rgba(234,179,8,0.2)';
+        msgEl.style.color = '#fde047';
+        msgEl.textContent = '📴 Không có kết nối mạng — cần có mạng để xác thực đăng nhập. Bạn vẫn có thể tiếp tục chơi offline bình thường!';
       } else {
         const errCode = (authRes && authRes.error && authRes.error.message) || '';
         if(errCode.includes('INVALID_LOGIN_CREDENTIALS') || errCode.includes('INVALID_PASSWORD') || errCode.includes('EMAIL_NOT_FOUND')){
@@ -6880,11 +6878,15 @@ async function manualCloudSyncNow(){
     notify('📴 Đang ngoại tuyến, tiến trình vẫn được lưu an toàn trên máy!');
     return;
   }
-  const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
+  const tok = localStorage.getItem(CURRENT_TOKEN_KEY);
+  if(!tok){
+    notify('⚠️ Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để đồng bộ đám mây!');
+    return;
+  }
   notify('⏳ Đang đẩy dữ liệu lên đám mây Firebase...');
   try {
     const saveData = getGameSaveDataObj();
-    const ok = await syncPlayerToFirebaseCloud(curUser, curPass, saveData);
+    const ok = await syncPlayerToFirebaseCloud(curUser, saveData, tok);
     if(ok){
       const h = computeSaveContentHash(saveData);
       lastLocalSavedHash = h;
@@ -6906,11 +6908,13 @@ async function pullFromCloudNow(){
     notify('📴 Đang ngoại tuyến, không thể tải dữ liệu từ đám mây lúc này!');
     return;
   }
-  const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
+  const tok = localStorage.getItem(CURRENT_TOKEN_KEY);
+  if(!tok){
+    notify('⚠️ Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để tải dữ liệu!');
+    return;
+  }
   notify('⏳ Đang tải dữ liệu từ đám mây Firebase...');
   try {
-    const authRes = await firebaseAuthRestCall('signin', curUser, curPass, 5000);
-    const tok = (authRes && authRes.idToken) || localStorage.getItem(CURRENT_TOKEN_KEY);
     let cloudSave = null;
     if(Date.now() >= firestoreBlockedUntil){
       const cloudDoc = await firestoreGetPlayerDoc(curUser, tok);
@@ -6941,7 +6945,6 @@ async function pullFromCloudNow(){
 async function handleLogout(){
   if(confirm('Út có chắc muốn đăng xuất không? Dữ liệu trên máy sẽ được lưu và đồng bộ trước khi đăng xuất.')){
     const curUser = getCurrentUser();
-    const curPass = localStorage.getItem(CURRENT_PASS_KEY) || '';
     const curToken = localStorage.getItem(CURRENT_TOKEN_KEY) || '';
 
     G.savedAt = Date.now();
@@ -6950,24 +6953,25 @@ async function handleLogout(){
       localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
       if(curUser){
         const db = getAllAccounts();
-        if(!db[curUser]) db[curUser] = { password: curPass, createdAt: Date.now() };
+        if(!db[curUser]) db[curUser] = { createdAt: Date.now() };
+        delete db[curUser].password;
         db[curUser].gameData = saveData;
         db[curUser].lastSaved = Date.now();
         localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
       }
     } catch(_){}
 
-    if(curUser && isNavigatorOnline()){
+    if(curUser && curToken && isNavigatorOnline()){
       try {
         await Promise.race([
-          syncPlayerToFirebaseCloud(curUser, curPass, saveData, curToken),
+          syncPlayerToFirebaseCloud(curUser, saveData, curToken),
           new Promise(resolve => setTimeout(() => resolve(false), 4000))
         ]);
       } catch(_){}
     }
 
     localStorage.removeItem(CURRENT_USER_KEY);
-    localStorage.removeItem(CURRENT_PASS_KEY);
+    localStorage.removeItem(LEGACY_PASS_KEY);
     localStorage.removeItem(CURRENT_TOKEN_KEY);
     localStorage.removeItem(SAVE_KEY);
     lastLocalSavedHash = null;
@@ -7123,7 +7127,7 @@ async function adminInspectPlayerAccount(targetUser){
       return;
     }
     localStorage.setItem(CURRENT_USER_KEY, targetUser);
-    localStorage.removeItem(CURRENT_PASS_KEY);
+    localStorage.removeItem(LEGACY_PASS_KEY);
     localStorage.setItem(SAVE_KEY, JSON.stringify(getGameSaveDataObj()));
     renderAccountModal();
     notify(`👑 Đã chuyển sang tài khoản [${targetUser}] thành công!`);
